@@ -1,0 +1,16 @@
+services:
+  classdeck:
+    build: .
+    image: classdeck:latest
+    container_name: classdeck
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    ports:
+      # Bound to localhost: the reverse proxy on this host is the only public entry point.
+      # If your proxy runs elsewhere (e.g. Nginx Proxy Manager in a container), see docs/DEPLOY.md.
+      - "127.0.0.1:3000:3000" # app     -> APP_URL
+      - "127.0.0.1:3001:3001" # content -> CONTENT_URL
