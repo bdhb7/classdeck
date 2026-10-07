@@ -13,6 +13,8 @@ import { BlobStore } from './storage/blobs.js';
 import { loadSession, type Session } from './auth/sessions.js';
 import authRoutes from './auth/routes.js';
 import lessonRoutes from './lessons/routes.js';
+import libraryRoutes from './lessons/library.js';
+import { LEVELS, SKILLS } from './lessons/taxonomy.js';
 import { buildContentServer } from './content/server.js';
 import { HttpError } from './lib/errors.js';
 
@@ -111,10 +113,11 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
     db.prepare('SELECT 1').get();
     return { ok: true };
   });
-  app.get('/api/config', async () => ({ contentOrigin: cfg.contentOrigin, cdnAllowlist: cfg.cdnAllowlist }));
+  app.get('/api/config', async () => ({ contentOrigin: cfg.contentOrigin, cdnAllowlist: cfg.cdnAllowlist, levels: LEVELS, skills: SKILLS }));
 
   await app.register(authRoutes, ctx);
   await app.register(lessonRoutes, ctx);
+  await app.register(libraryRoutes, ctx);
 
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found.', code: 'not_found' }));
 

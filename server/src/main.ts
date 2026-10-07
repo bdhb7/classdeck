@@ -1,6 +1,7 @@
 import { loadConfig } from './config.js';
 import { buildApp, buildContentServer, createContext } from './app.js';
 import { collectGarbage } from './storage/gc.js';
+import { purgeExpiredTrash } from './lessons/library.js';
 
 const cfg = loadConfig();
 const ctx = createContext(cfg);
@@ -16,6 +17,8 @@ const housekeeping = () => {
   try {
     ctx.db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
     ctx.db.prepare('DELETE FROM lesson_drafts WHERE updated_at < ?').run(Date.now() - 30 * 24 * 3600_000);
+    const purged = purgeExpiredTrash(ctx);
+    if (purged) app.log.info(`Emptied ${purged} lessons from the trash (older than 30 days)`);
     const gc = collectGarbage(ctx);
     if (gc.deleted) app.log.info(`Removed ${gc.deleted} unused files (${Math.round(gc.freed / 1024)} KB)`);
   } catch (err) {

@@ -51,6 +51,44 @@ export interface Lesson {
   updatedAt: number;
   size?: number;
   coverUrl: string | null;
+  levels: string[];
+  skills: string[];
+  tags: string[];
+  favorite: boolean;
+  folderId: string | null;
+}
+
+export interface Folder {
+  id: string;
+  parentId: string | null;
+  name: string;
+  lessonCount: number;
+}
+
+export interface TrashedLesson extends Omit<Lesson, 'levels' | 'skills' | 'tags' | 'favorite' | 'folderId'> {
+  deletedAt: number;
+  purgeAt: number;
+}
+
+export interface LessonFilters {
+  q?: string;
+  folder?: string;
+  level?: string;
+  skill?: string;
+  tag?: string;
+  favorite?: boolean;
+  sort?: 'updated' | 'created' | 'title' | 'relevance';
+}
+
+export interface LessonMeta {
+  title?: string;
+  description?: string;
+  displayMode?: DisplayMode;
+  html?: string;
+  levels?: string[];
+  skills?: string[];
+  tags?: string[];
+  folderId?: string | null;
 }
 
 export interface LessonInfo {

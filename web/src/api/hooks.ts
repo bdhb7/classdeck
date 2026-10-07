@@ -1,10 +1,14 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   api,
   setCsrfToken,
   ApiError,
   type Draft,
+  type Folder,
   type Lesson,
+  type LessonFilters,
+  type LessonMeta,
+  type TrashedLesson,
   type LessonInfo,
   type LessonSource,
   type User,
@@ -47,13 +51,72 @@ export function useAuthAction(kind: 'login' | 'register' | 'logout') {
 
 /** Everything that may change when a lesson's content changes. */
 function invalidateLesson(qc: QueryClient, id?: string) {
-  qc.invalidateQueries({ queryKey: ['lessons'] });
-  qc.invalidateQueries({ queryKey: ['storage'] });
+  for (const k of ['lessons', 'storage', 'folders', 'tags', 'trash']) qc.invalidateQueries({ queryKey: [k] });
   if (!id) return;
   for (const k of ['lesson', 'lesson-source', 'lesson-view', 'versions', 'draft']) qc.invalidateQueries({ queryKey: [k, id] });
 }
 
-export const useLessons = () => useQuery({ queryKey: ['lessons'], queryFn: () => api<{ lessons: Lesson[] }>('GET', '/api/lessons').then((r) => r.lessons) });
+const PAGE = 48;
+
+/** Library listing with search/filters; loads more pages as the teacher scrolls. */
+export function useLessons(filters: LessonFilters = {}) {
+  return useInfiniteQuery({
+    queryKey: ['lessons', filters],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(filters)) if (v !== undefined && v !== '' && v !== false) p.set(k, String(v === true ? 1 : v));
+      p.set('limit', String(PAGE));
+      p.set('offset', String(pageParam));
+      return api<{ total: number; lessons: Lesson[] }>('GET', `/api/lessons?${p}`);
+    },
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, pg) => n + pg.lessons.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
+  });
+}
+
+export const useFolders = () => useQuery({ queryKey: ['folders'], queryFn: () => api<{ folders: Folder[]; unfiled: number }>('GET', '/api/folders') });
+
+export function useFolderActions() {
+  const qc = useQueryClient();
+  const done = () => invalidateLesson(qc);
+  return {
+    create: useMutation({ mutationFn: (b: { name: string; parentId?: string | null }) => api<{ id: string }>('POST', '/api/folders', b), onSuccess: done }),
+    rename: useMutation({ mutationFn: (b: { id: string; name: string }) => api('PATCH', `/api/folders/${b.id}`, { name: b.name }), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => api('DELETE', `/api/folders/${id}`), onSuccess: done }),
+  };
+}
+
+export const useTags = () => useQuery({ queryKey: ['tags'], queryFn: () => api<{ tags: { tag: string; count: number }[] }>('GET', '/api/tags').then((r) => r.tags) });
+
+export function useLessonActions() {
+  const qc = useQueryClient();
+  return {
+    favorite: useMutation({
+      mutationFn: (b: { id: string; favorite: boolean }) => api('PUT', `/api/lessons/${b.id}/favorite`, { favorite: b.favorite }),
+      onSuccess: (_r, b) => invalidateLesson(qc, b.id),
+    }),
+    duplicate: useMutation({ mutationFn: (id: string) => api<{ id: string }>('POST', `/api/lessons/${id}/duplicate`), onSuccess: () => invalidateLesson(qc) }),
+    move: useMutation({
+      mutationFn: (b: { id: string; folderId: string | null }) => api('PUT', `/api/lessons/${b.id}`, { folderId: b.folderId }),
+      onSuccess: (_r, b) => invalidateLesson(qc, b.id),
+    }),
+  };
+}
+
+export const useTrash = () => useQuery({ queryKey: ['trash'], queryFn: () => api<{ days: number; lessons: TrashedLesson[] }>('GET', '/api/trash') });
+
+export function useTrashActions() {
+  const qc = useQueryClient();
+  const done = () => invalidateLesson(qc);
+  return {
+    restore: useMutation({ mutationFn: (id: string) => api('POST', `/api/trash/${id}/restore`), onSuccess: done }),
+    purge: useMutation({ mutationFn: (id: string) => api('DELETE', `/api/trash/${id}`), onSuccess: done }),
+    empty: useMutation({ mutationFn: () => api('DELETE', '/api/trash'), onSuccess: done }),
+  };
+}
 
 export const useStorage = () => useQuery({ queryKey: ['storage'], queryFn: () => api<{ used: number; quota: number }>('GET', '/api/storage') });
 
@@ -68,7 +131,7 @@ export const useViewInfo = (id: string) =>
 export function useSaveLesson(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { title?: string; description?: string; displayMode?: DisplayMode; html?: string }) =>
+    mutationFn: (body: LessonMeta & { folderId?: string | null }) =>
       id ? api<{ ok: true }>('PUT', `/api/lessons/${id}`, body).then(() => ({ id })) : api<{ id: string }>('POST', '/api/lessons', body),
     onSuccess: ({ id: savedId }) => invalidateLesson(qc, savedId),
   });
@@ -78,8 +141,10 @@ export function useSaveLesson(id?: string) {
 export function useUploadLesson(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: (input: File | { file: File; folderId?: string | null }) => {
+      const { file, folderId } = input instanceof File ? { file: input, folderId: null } : input;
       const fd = new FormData();
+      if (folderId) fd.append('folderId', folderId);
       fd.append('file', file);
       return api<{ id: string; skipped: string[] }>('POST', id ? `/api/lessons/${id}/upload` : '/api/lessons/upload', fd);
     },
@@ -144,4 +209,4 @@ export const saveDraft = (key: string, d: Omit<Draft, 'updatedAt'>) => api<{ sav
 export const discardDraft = (key: string) => api('DELETE', `/api/drafts/${key}`);
 
 export const useConfig = () =>
-  useQuery({ queryKey: ['config'], queryFn: () => api<{ contentOrigin: string; cdnAllowlist: string[] }>('GET', '/api/config'), staleTime: Infinity });
+  useQuery({ queryKey: ['config'], queryFn: () => api<{ contentOrigin: string; cdnAllowlist: string[]; levels: string[]; skills: string[] }>('GET', '/api/config'), staleTime: Infinity });

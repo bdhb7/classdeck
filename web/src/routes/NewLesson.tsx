@@ -8,6 +8,7 @@ import { Alert, Button, Segmented } from '../components/ui';
 export function NewLessonPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'upload' ? 'upload' : 'paste';
+  const folderId = params.get('folder');
   const navigate = useNavigate();
   const save = useSaveLesson();
 
@@ -18,7 +19,12 @@ export function NewLessonPage() {
         <Segmented
           label="How to add the lesson"
           value={tab}
-          onChange={(t) => setParams(t === 'upload' ? { tab: 'upload' } : {}, { replace: true })}
+          onChange={(t) => {
+            const next = new URLSearchParams(params);
+            if (t === 'upload') next.set('tab', 'upload');
+            else next.delete('tab');
+            setParams(next, { replace: true });
+          }}
           options={[
             { value: 'paste', label: <span className="flex items-center gap-1.5"><ClipboardPaste className="size-4" /> Paste code</span> },
             { value: 'upload', label: <span className="flex items-center gap-1.5"><Upload className="size-4" /> Upload file</span> },
@@ -31,16 +37,16 @@ export function NewLessonPage() {
           initial={{ title: '', html: '', displayMode: 'responsive' }}
           saving={save.isPending}
           error={save.error?.message}
-          onSave={(v) => save.mutate(v, { onSuccess: ({ id }) => navigate(`/lessons/${id}`, { replace: true }) })}
+          onSave={(v) => save.mutate({ ...v, folderId }, { onSuccess: ({ id }) => navigate(`/lessons/${id}`, { replace: true }) })}
         />
       ) : (
-        <UploadBox />
+        <UploadBox folderId={folderId} />
       )}
     </div>
   );
 }
 
-function UploadBox() {
+function UploadBox({ folderId }: { folderId: string | null }) {
   const upload = useUploadLesson();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
@@ -51,7 +57,7 @@ function UploadBox() {
     setLocalError('');
     if (!file) return;
     if (!/\.(html?|zip)$/i.test(file.name)) return setLocalError('Please choose an .html or .zip file.');
-    upload.mutate(file, { onSuccess: ({ id, skipped }) => navigate(`/lessons/${id}`, { replace: true, state: { skipped } }) });
+    upload.mutate({ file, folderId }, { onSuccess: ({ id, skipped }) => navigate(`/lessons/${id}`, { replace: true, state: { skipped } }) });
   };
 
   const onDrop = (e: DragEvent) => {

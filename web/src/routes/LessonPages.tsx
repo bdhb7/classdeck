@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, FileUp, History, ImagePlus, MonitorPlay, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, FileUp, Folder as FolderIcon, History, ImagePlus, MonitorPlay, Pencil, RotateCcw, Star, Tags, Trash2 } from 'lucide-react';
 import {
   useCoverActions,
   useDeleteLesson,
+  useFolders,
   useLesson,
+  useLessonActions,
   useLessonSource,
   useSaveLesson,
   useUploadLesson,
@@ -12,6 +14,9 @@ import {
 } from '../api/hooks';
 import type { LessonInfo } from '../api/client';
 import { LessonEditor, DISPLAY_MODES } from '../components/LessonEditor';
+import { DetailsDialog } from '../components/DetailsDialog';
+import { useToast } from '../components/Toast';
+import { folderPath } from '../lib/folders';
 import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../components/LessonFrame';
 import { Alert, Button, ButtonLink, Segmented, Spinner } from '../components/ui';
 import { timeAgo, formatBytes, coverGradient } from '../lib/format';
@@ -30,7 +35,10 @@ export function LessonDetailPage() {
   const del = useDeleteLesson();
   const replace = useUploadLesson(id);
   const cover = useCoverActions(id);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const actions = useLessonActions();
+  const folders = useFolders();
+  const toast = useToast();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [replaced, setReplaced] = useState<string[] | null>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const frame = useRef<LessonFrameHandle>(null);
@@ -64,11 +72,42 @@ export function LessonDetailPage() {
 
       <div className="flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold break-words sm:text-3xl">{l.title}</h1>
-          <p className="mt-1 text-muted">
+          <div className="flex items-start gap-2">
+            <h1 className="text-2xl font-bold break-words sm:text-3xl">{l.title}</h1>
+            <button
+              type="button"
+              onClick={() => actions.favorite.mutate({ id, favorite: !l.favorite })}
+              aria-pressed={l.favorite}
+              aria-label={l.favorite ? 'Remove from favorites' : 'Add to favorites'}
+              title={l.favorite ? 'Remove from favorites' : 'Add to favorites'}
+              className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface-2"
+            >
+              <Star className={`size-6 ${l.favorite ? 'fill-amber-400 text-amber-400' : ''}`} />
+            </button>
+          </div>
+          <p className="mt-1 flex flex-wrap items-center gap-x-1 text-muted">
             Edited {timeAgo(l.updatedAt)} · {formatBytes(l.size)}
             {info.fileCount > 1 && ` · ${info.fileCount} files`}
+            {l.folderId && folders.data && (
+              <Link to={`/?folder=${l.folderId}`} className="inline-flex items-center gap-1 font-medium hover:text-text">
+                · <FolderIcon className="size-4" /> {folderPath(folders.data.folders, l.folderId)}
+              </Link>
+            )}
           </p>
+          {(l.levels.length > 0 || l.skills.length > 0 || l.tags.length > 0) && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {[...l.levels, ...l.skills].map((x) => (
+                <span key={x} className="rounded-full bg-brand-soft px-3 py-1 text-sm font-semibold text-brand-text">
+                  {x}
+                </span>
+              ))}
+              {l.tags.map((t) => (
+                <Link key={t} to={`/?tag=${encodeURIComponent(t)}`} className="rounded-full bg-surface-2 px-3 py-1 text-sm font-semibold text-muted hover:text-text">
+                  #{t}
+                </Link>
+              ))}
+            </div>
+          )}
           {l.description && <p className="mt-3 max-w-3xl whitespace-pre-line">{l.description}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -77,7 +116,7 @@ export function LessonDetailPage() {
           </Button>
           {info.canEdit && (
             <ButtonLink to={`/lessons/${id}/edit`} size="lg" variant="secondary">
-              <Pencil className="size-5" /> Edit
+              <Pencil className="size-5" /> Edit code
             </ButtonLink>
           )}
         </div>
@@ -98,6 +137,20 @@ export function LessonDetailPage() {
 
         {info.canEdit && (
           <aside className="space-y-5">
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold text-muted">Organise</h2>
+              <Button variant="secondary" className="w-full justify-start" onClick={() => setDetailsOpen(true)}>
+                <Tags className="size-4.5" /> Edit details
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full justify-start"
+                disabled={actions.duplicate.isPending}
+                onClick={() => actions.duplicate.mutate(id, { onSuccess: (r) => (toast('Copy created'), navigate(`/lessons/${r.id}`)) })}
+              >
+                <Copy className="size-4.5" /> Duplicate
+              </Button>
+            </section>
             <CoverPanel info={info} actions={cover} />
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-muted">Content</h2>
@@ -126,24 +179,24 @@ export function LessonDetailPage() {
       </div>
 
       {info.isOwner && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-          {!confirmDelete ? (
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="size-4.5" /> Delete lesson
-            </Button>
-          ) : (
-            <>
-              <span className="font-semibold">Delete “{l.title}”?</span>
-              <Button variant="danger" onClick={() => del.mutate(id, { onSuccess: () => navigate('/', { replace: true }) })} disabled={del.isPending}>
-                Yes, delete
-              </Button>
-              <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                Cancel
-              </Button>
-            </>
-          )}
+        <div className="border-t border-border pt-5">
+          <Button
+            variant="danger"
+            disabled={del.isPending}
+            onClick={() =>
+              del.mutate(id, {
+                onSuccess: () => {
+                  toast(`“${l.title}” moved to the trash`, { label: 'Open trash', run: () => navigate('/trash') });
+                  navigate('/', { replace: true });
+                },
+              })
+            }
+          >
+            <Trash2 className="size-4.5" /> Move to trash
+          </Button>
         </div>
       )}
+      <DetailsDialog lesson={l} open={detailsOpen} onClose={() => setDetailsOpen(false)} />
     </div>
   );
 }

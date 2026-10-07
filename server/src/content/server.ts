@@ -66,7 +66,7 @@ export function buildContentServer(ctx: Ctx) {
   const versionStmt = ctx.db.prepare(
     `SELECT v.manifest FROM lesson_versions v JOIN lessons l ON l.id = v.lesson_id
      JOIN users u ON u.id = l.owner_id
-     WHERE v.id = ? AND u.status = 'active'`,
+     WHERE v.id = ? AND u.status = 'active' AND l.deleted_at IS NULL`,
   );
 
   app.addHook('onSend', async (_req, reply) => {

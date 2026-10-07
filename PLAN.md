@@ -1,6 +1,6 @@
 # ClassDeck — Kế hoạch & tiến độ
 
-Cập nhật: 2026-10-07 (xong M2)
+Cập nhật: 2026-10-07 (xong M3)
 
 ## Quyết định đã chốt
 - Triển khai: Linux VM + domain + HTTPS sau reverse proxy (Caddy/Nginx/NPM).
@@ -46,12 +46,20 @@ Cập nhật: 2026-10-07 (xong M2)
 - [x] Ảnh bìa: tự chụp từ bài (trong sandbox, bằng modern-screenshot) hoặc upload PNG/JPEG/WebP; bài mẫu có sẵn ảnh bìa
 - [x] Test: 45 test API (thêm zip-slip, symlink, zip bomb, khai man kích thước, quota, phiên bản, IDOR phiên bản, GC, ảnh bìa, nháp) + 6 E2E
 
-### ⏭ M3 — Quản lý thư viện
-- [ ] Mô tả, cấp độ A1–C2, kỹ năng, tag; thư mục 2 cấp
-- [ ] Tìm kiếm FTS5, lọc, sắp xếp, yêu thích, phân trang
-- [ ] Nhân bản bài; thùng rác (khôi phục trong 30 ngày, tự dọn file)
+### ✅ M3 — Quản lý thư viện
+- [x] Cấp độ/lớp (chọn nhiều): A1, A2, B1, B2, C1, C2, **Pre-IELTS, IELTS, Kids, Young, iTalks**; kỹ năng (chọn nhiều); tag tự do (gợi ý từ tag đã dùng); mô tả
+- [x] Thư mục 2 cấp: tạo, đổi tên, xóa (bài bên trong được giữ, chuyển về "Not in a folder"); xem thư mục cha gồm cả bài trong thư mục con; tạo bài mới thẳng vào thư mục đang xem
+- [x] Tìm kiếm full-text (SQLite FTS5) trên tiêu đề, mô tả, tag; không phân biệt dấu ("tieng viet" tìm ra "tiếng Việt"), tìm theo tiền tố ("anim" → "animals")
+- [x] Lọc theo cấp độ / kỹ năng / tag / yêu thích; sắp xếp (mới sửa, mới tạo, A–Z, phù hợp nhất); bộ lọc nằm trên URL (back/forward, chia sẻ link được)
+- [x] Phân trang + cuộn vô hạn (48 bài/lần)
+- [x] Yêu thích (theo từng người, sẵn cho M5 chia sẻ)
+- [x] Nhân bản bài (không tốn thêm dung lượng)
+- [x] Thùng rác: xóa → toast "Undo"; trang Trash: khôi phục / xóa vĩnh viễn / dọn sạch; tự xóa sau 30 ngày; bài trong thùng rác ngừng được phục vụ ngay
+- [x] Sidebar thư mục (desktop) / hộp thoại "Folders" (điện thoại)
+- [x] Bài mẫu được gắn sẵn cấp độ, kỹ năng, tag
+- [x] Test: 60 test API (+ tìm kiếm, lọc, phân trang, thư mục & IDOR thư mục, yêu thích, nhân bản, thùng rác) + 8 E2E
 
-### M4 — Playlist / Buổi học
+### ⏭ M4 — Playlist / Buổi học
 - [ ] Tạo buổi học, thêm bài, kéo thả sắp xếp, ghi chú giáo viên
 - [ ] Trình chiếu playlist: Next/Prev, thanh tiến độ tự ẩn, clicker (PageUp/PageDown khi bài không dùng phím đó, Shift+←/→)
 - [ ] Cửa sổ "Presenter notes" riêng (không lên TV)
@@ -80,4 +88,5 @@ Cập nhật: 2026-10-07 (xong M2)
 - `localStorage` trong bài là bộ nhớ tạm (mất khi tải lại trang), vì iframe sandbox không có storage thật. Đổi lại các bài không đọc được dữ liệu của nhau.
 - `connect-src` của bài mặc định chỉ cho các CDN trong allowlist; bài gọi API ngoài (từ điển, TTS…) cần admin thêm host vào `CONTENT_CONNECT_ALLOWLIST`.
 - Ảnh bìa tự động là ảnh chụp lúc mở trang chi tiết bài (sau khi lưu). Bài cần bấm mới hiện nội dung thì ảnh chụp là màn hình đầu tiên; muốn đẹp hơn thì upload ảnh.
+- Danh sách cấp độ/kỹ năng hiện nằm trong `server/src/lessons/taxonomy.ts`; M6 sẽ cho admin sửa trên giao diện.
 - `REGISTRATION_MODE` mặc định `open` để giáo viên tự đăng ký; nên chuyển sang `invite` sau khi mọi người đã vào (UI admin ở M6, hiện chỉnh qua `.env`).

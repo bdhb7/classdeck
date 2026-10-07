@@ -21,14 +21,17 @@ export interface LessonRow {
   cover_type: string | null;
   cover_custom: number;
   cover_version_id: string | null;
+  folder_id: string | null;
 }
 
 /**
  * The single gate for every lesson read/write. Returns 404 (not 403) for lessons the
  * user can't see, so ids can't be probed. Sharing (M5) plugs in here.
  */
-export function requireLessonAccess(ctx: Ctx, user: SessionUser, lessonId: string, need: Access): LessonRow {
-  const lesson = ctx.db.prepare('SELECT * FROM lessons WHERE id = ? AND deleted_at IS NULL').get(lessonId) as LessonRow | undefined;
+export function requireLessonAccess(ctx: Ctx, user: SessionUser, lessonId: string, need: Access, opts: { trashed?: boolean } = {}): LessonRow {
+  const lesson = ctx.db
+    .prepare(`SELECT * FROM lessons WHERE id = ? AND deleted_at IS ${opts.trashed ? 'NOT NULL' : 'NULL'}`)
+    .get(lessonId) as LessonRow | undefined;
   if (!lesson) throw notFound('Lesson not found.');
   if (lesson.owner_id === user.id) return lesson;
   void need;
@@ -110,8 +113,90 @@ export function createLesson(
       )
       .run(id, ownerId, data.title, data.description ?? '', data.displayMode ?? 'responsive', now, now);
     addVersion(ctx, id, ownerId, manifest, size);
+    reindexLesson(ctx, id);
   })();
   return id;
+}
+
+export interface Labels {
+  levels: string[];
+  skills: string[];
+  tags: string[];
+}
+
+export function getLabels(ctx: Ctx, lessonIds: string[]): Map<string, Labels> {
+  const out = new Map<string, Labels>(lessonIds.map((id) => [id, { levels: [], skills: [], tags: [] }]));
+  if (!lessonIds.length) return out;
+  const marks = lessonIds.map(() => '?').join(',');
+  for (const [table, col, key] of [
+    ['lesson_levels', 'level', 'levels'],
+    ['lesson_skills', 'skill', 'skills'],
+    ['lesson_tags', 'tag', 'tags'],
+  ] as const) {
+    const rows = ctx.db.prepare(`SELECT lesson_id, ${col} AS v FROM ${table} WHERE lesson_id IN (${marks}) ORDER BY ${col}`).all(...lessonIds) as {
+      lesson_id: string;
+      v: string;
+    }[];
+    for (const r of rows) out.get(r.lesson_id)![key].push(r.v);
+  }
+  return out;
+}
+
+export function setLabels(ctx: Ctx, lessonId: string, labels: Partial<Labels>) {
+  const { db } = ctx;
+  db.transaction(() => {
+    for (const [table, col, values] of [
+      ['lesson_levels', 'level', labels.levels],
+      ['lesson_skills', 'skill', labels.skills],
+      ['lesson_tags', 'tag', labels.tags],
+    ] as const) {
+      if (!values) continue;
+      db.prepare(`DELETE FROM ${table} WHERE lesson_id = ?`).run(lessonId);
+      const ins = db.prepare(`INSERT OR IGNORE INTO ${table} (lesson_id, ${col}) VALUES (?, ?)`);
+      for (const v of values) ins.run(lessonId, v);
+    }
+    reindexLesson(ctx, lessonId);
+  })();
+}
+
+/** Keeps the full-text index in step with title/description/tags. */
+export function reindexLesson(ctx: Ctx, lessonId: string) {
+  const { db } = ctx;
+  const l = db.prepare('SELECT title, description FROM lessons WHERE id = ?').get(lessonId) as { title: string; description: string } | undefined;
+  db.prepare('DELETE FROM lessons_fts WHERE lesson_id = ?').run(lessonId);
+  if (!l) return;
+  const tags = (db.prepare('SELECT tag FROM lesson_tags WHERE lesson_id = ?').pluck().all(lessonId) as string[]).join(' ');
+  db.prepare('INSERT INTO lessons_fts (lesson_id, title, description, tags) VALUES (?, ?, ?, ?)').run(lessonId, l.title, l.description, tags);
+}
+
+/** Copies the current version, labels and cover into a new lesson owned by `ownerId`. Files are shared (dedup), so it's free. */
+export function duplicateLesson(ctx: Ctx, source: LessonRow, ownerId: string, title: string, folderId: string | null) {
+  const { db } = ctx;
+  const row = db.prepare('SELECT manifest, size FROM lesson_versions WHERE id = ?').get(source.current_version_id) as { manifest: string; size: number };
+  let id = '';
+  db.transaction(() => {
+    id = createLesson(ctx, ownerId, { title, description: source.description, displayMode: source.display_mode }, JSON.parse(row.manifest), row.size);
+    const vid = db.prepare('SELECT current_version_id FROM lessons WHERE id = ?').pluck().get(id) as string;
+    const coverUpToDate = source.cover_custom || source.cover_version_id === source.current_version_id;
+    db.prepare('UPDATE lessons SET folder_id = ?, cover_hash = ?, cover_type = ?, cover_custom = ?, cover_version_id = ? WHERE id = ?').run(
+      folderId,
+      source.cover_hash,
+      source.cover_type,
+      source.cover_custom,
+      coverUpToDate ? vid : null,
+      id,
+    );
+    setLabels(ctx, id, getLabels(ctx, [source.id]).get(source.id)!);
+  })();
+  return id;
+}
+
+/** Permanently removes a lesson; its files are freed by the garbage collector. */
+export function purgeLesson(ctx: Ctx, lessonId: string) {
+  ctx.db.transaction(() => {
+    ctx.db.prepare('DELETE FROM lessons_fts WHERE lesson_id = ?').run(lessonId);
+    ctx.db.prepare('DELETE FROM lessons WHERE id = ?').run(lessonId);
+  })();
 }
 
 /** Appends a version, points the lesson at it and prunes old versions beyond VERSION_KEEP. */

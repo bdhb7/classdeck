@@ -5,6 +5,8 @@ import { audit } from '../lib/audit.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { issueContentToken } from '../content/token.js';
 import { readLessonZip } from '../storage/zip.js';
+import { LEVELS, MAX_TAG_LENGTH, MAX_TAGS, SKILLS } from './taxonomy.js';
+import { requireFolder, withLabels } from './library.js';
 import type { Manifest } from '../storage/blobs.js';
 import {
   addVersion,
@@ -17,7 +19,9 @@ import {
   isMultiFile,
   quotaOf,
   readEntryHtml,
+  reindexLesson,
   requireLessonAccess,
+  setLabels,
   setCover,
   singleFileManifest,
   storageUsed,
@@ -34,13 +38,35 @@ const createBody = z.object({
   description: z.string().max(5000).optional(),
   displayMode: displayMode.optional(),
   html: z.string().min(1, 'Please paste some HTML first.'),
+  folderId: z.string().regex(ULID).nullish(),
 });
+
+const tagList = z
+  .array(z.string())
+  .max(100)
+  .transform((tags) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of tags) {
+      const t = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_TAG_LENGTH);
+      if (t && !seen.has(t.toLowerCase())) {
+        seen.add(t.toLowerCase());
+        out.push(t);
+      }
+    }
+    return out;
+  })
+  .refine((t) => t.length <= MAX_TAGS, `At most ${MAX_TAGS} tags.`);
 
 const updateBody = z.object({
   title: title.optional(),
   description: z.string().max(5000).optional(),
   displayMode: displayMode.optional(),
   html: z.string().min(1).optional(),
+  levels: z.array(z.enum(LEVELS)).max(LEVELS.length).optional(),
+  skills: z.array(z.enum(SKILLS)).max(SKILLS.length).optional(),
+  tags: tagList.optional(),
+  folderId: z.string().regex(ULID).nullable().optional(),
 });
 
 const idParams = z.object({ id: z.string().regex(ULID) });
@@ -89,6 +115,7 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     if (file.file.truncated) throw badRequest(`This file is too large (limit ${mb(cfg.maxUploadBytes)}).`, 'too_large');
     const fields = file.fields as Record<string, { value?: string } | undefined>;
     const givenTitle = title.safeParse(fields.title?.value);
+    const folder = z.string().regex(ULID).safeParse(fields.folderId?.value);
     const fromName = file.filename.replace(/\.(html?|zip)$/i, '').replace(/[-_]+/g, ' ').trim();
 
     let built: { manifest: Manifest; size: number };
@@ -113,6 +140,7 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
       ...built,
       skipped,
       title: givenTitle.success ? givenTitle.data : (guessTitle(html) ?? (fromName || 'Untitled lesson')),
+      folderId: folder.success ? folder.data : null,
     };
   }
 
@@ -121,23 +149,13 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     return { used: storageUsed(ctx, u.id), quota: quotaOf(ctx, u.id) };
   });
 
-  app.get('/api/lessons', async (req) => {
-    const u = user(req);
-    const rows = db
-      .prepare(
-        `SELECT l.*, v.size FROM lessons l LEFT JOIN lesson_versions v ON v.id = l.current_version_id
-         WHERE l.owner_id = ? AND l.deleted_at IS NULL ORDER BY l.updated_at DESC`,
-      )
-      .all(u.id) as (LessonRow & { size: number })[];
-    return { lessons: rows.map(lessonDto) };
-  });
-
   app.post('/api/lessons', async (req) => {
     const u = user(req);
     const body = createBody.parse(req.body);
     assertHtmlSize(body.html);
     assertQuota(ctx, u.id, Buffer.byteLength(body.html));
     const { manifest, size } = singleFileManifest(ctx, body.html);
+    if (body.folderId) requireFolder(ctx, u.id, body.folderId);
     const id = createLesson(
       ctx,
       u.id,
@@ -145,6 +163,7 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
       manifest,
       size,
     );
+    if (body.folderId) db.prepare('UPDATE lessons SET folder_id = ? WHERE id = ?').run(body.folderId, id);
     db.prepare("DELETE FROM lesson_drafts WHERE user_id = ? AND draft_key = 'new'").run(u.id);
     audit(db, { actorId: u.id, action: 'lesson.create', target: id, ip: req.ip });
     return { id };
@@ -153,7 +172,9 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/api/lessons/upload', async (req) => {
     const u = user(req);
     const up = await readUpload(req, u.id);
+    if (up.folderId) requireFolder(ctx, u.id, up.folderId);
     const id = createLesson(ctx, u.id, { title: up.title }, up.manifest, up.size);
+    if (up.folderId) db.prepare('UPDATE lessons SET folder_id = ? WHERE id = ?').run(up.folderId, id);
     audit(db, { actorId: u.id, action: 'lesson.upload', target: id, ip: req.ip, details: { files: Object.keys(up.manifest.files).length } });
     return { id, skipped: up.skipped };
   });
@@ -176,7 +197,7 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     const manifest = currentManifest(ctx, lesson);
     const size = Object.values(manifest.files).reduce((n, f) => n + f.s, 0);
     return {
-      lesson: lessonDto({ ...lesson, size }),
+      lesson: withLabels(ctx, u.id, [{ ...lesson, size }])[0],
       fileCount: Object.keys(manifest.files).length,
       currentVersionId: lesson.current_version_id,
       // The client captures a thumbnail when the automatic cover is missing or out of date.
@@ -214,13 +235,19 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = idParams.parse(req.params);
     const body = updateBody.parse(req.body);
     const lesson = requireLessonAccess(ctx, u, id, 'edit');
-    db.prepare('UPDATE lessons SET title = ?, description = ?, display_mode = ?, updated_at = ? WHERE id = ?').run(
-      body.title ?? lesson.title,
-      body.description ?? lesson.description,
-      body.displayMode ?? lesson.display_mode,
-      Date.now(),
-      id,
-    );
+    if (body.folderId) requireFolder(ctx, lesson.owner_id === u.id ? u.id : '', body.folderId);
+    db.transaction(() => {
+      db.prepare('UPDATE lessons SET title = ?, description = ?, display_mode = ?, folder_id = ?, updated_at = ? WHERE id = ?').run(
+        body.title ?? lesson.title,
+        body.description ?? lesson.description,
+        body.displayMode ?? lesson.display_mode,
+        body.folderId === undefined ? lesson.folder_id : body.folderId,
+        Date.now(),
+        id,
+      );
+      if (body.levels || body.skills || body.tags) setLabels(ctx, id, { levels: body.levels, skills: body.skills, tags: body.tags });
+      else if (body.title !== undefined || body.description !== undefined) reindexLesson(ctx, id);
+    })();
     if (body.html !== undefined) {
       assertHtmlSize(body.html);
       const manifest = currentManifest(ctx, lesson);
