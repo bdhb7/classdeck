@@ -2,10 +2,12 @@
 
 Store and present HTML lessons. Teachers paste (or upload) the HTML that an AI tool made for them, keep it in a personal library, and present it full screen on the classroom TV.
 
+Lessons can be a single HTML file (pasted or uploaded) or a `.zip` with an `index.html` plus its images, sounds, CSS and JavaScript. Every save is a version you can preview and restore; the editor autosaves drafts; covers are captured automatically from the lesson.
+
 - **One container, one data folder.** Node 22 + Fastify + SQLite. Everything lives in `data/` (database + lesson files).
 - **Lesson code is isolated.** Lessons run in a sandboxed iframe served from a *separate origin* (`CONTENT_URL`), so a lesson's JavaScript can never see a teacher's session or call the app's API. See [Security model](#security-model).
 
-> Status: Milestone 1 of 6 — see [PLAN.md](PLAN.md).
+> Status: Milestone 2 of 6 — see [PLAN.md](PLAN.md).
 
 ## Quick start (development)
 
@@ -67,7 +69,8 @@ All settings are environment variables (see [.env.example](.env.example)).
 | `REGISTRATION_MODE` | `open` | Who may sign up after the first admin: `open`, `invite`, `closed` |
 | `CONTENT_CDN_ALLOWLIST` | jsDelivr, cdnjs, unpkg, Google Fonts, Tailwind CDN, jQuery CDN | Hosts lessons may load CSS/JS/fonts/images from |
 | `CONTENT_CONNECT_ALLOWLIST` | same as CDN list | Hosts lessons may `fetch()` from |
-| `MAX_HTML_MB` / `MAX_UPLOAD_MB` | `10` / `50` | Size limits |
+| `MAX_HTML_MB` / `MAX_UPLOAD_MB` | `10` / `50` | Max size of one HTML lesson / of an uploaded file (.zip) |
+| `MAX_ZIP_UNPACKED_MB` / `MAX_ZIP_FILES` | `200` / `1000` | Max total unpacked size / number of files in a .zip |
 | `DEFAULT_QUOTA_MB` | `1024` | Storage quota for new users |
 | `VERSION_KEEP` | `20` | Versions kept per lesson |
 | `SEED_SAMPLES` | `true` | Give new accounts the sample lessons |
@@ -102,6 +105,8 @@ ClassDeck runs HTML/JavaScript written by its users and shows it to other people
 6. **Access checks in one place** (`requireLessonAccess`) — another user's lesson returns 404, never 403, so ids can't be probed.
 7. **argon2id** password hashing, per-IP rate limit and per-account lockout on login, audit log of sign-ins and deletions.
 
+**Uploads:** `.zip` files are read in memory and never extracted to disk or executed. Paths with `..`, absolute paths, symlinks and encrypted entries are rejected; sizes are checked against the real decompressed bytes (not the header) with a compression-ratio limit against zip bombs; only whitelisted file types (web pages, styles, scripts, images, audio, video, fonts) are kept, others are skipped and reported. Cover images must be PNG/JPEG/WebP (checked by content, not name). Each user has a storage quota.
+
 Lessons get an in-memory `localStorage`/`sessionStorage` (the real ones are unavailable in a sandbox). Data a lesson saves there lasts until the page is reloaded.
 
 ## Project layout
@@ -111,7 +116,7 @@ server/           Fastify app + content server (TypeScript)
   src/auth/       sign-up, sign-in, sessions
   src/lessons/    lesson API, access checks, sample seeding
   src/content/    content server, signed URLs, bridge script injected into lessons
-  src/storage/    content-addressed file store (data/blobs)
+  src/storage/    content-addressed file store (data/blobs), zip reader, garbage collection
   src/db/         SQLite + migrations
   seed/           sample lessons
 web/              React + Vite + Tailwind UI

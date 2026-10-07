@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { ClipboardPaste, Save } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ClipboardPaste, Files, History, Save } from 'lucide-react';
 import type { DisplayMode } from '../api/client';
-import { guessTitle } from '../lib/format';
+import { discardDraft, saveDraft, useDraft } from '../api/hooks';
+import { guessTitle, timeAgo } from '../lib/format';
 import { DraftPreview } from './DraftPreview';
 import { ExternalWarning } from './ExternalWarning';
-import { Alert, Button, Input, Segmented, Textarea } from './ui';
+import { Alert, Button, Input, Segmented } from './ui';
+
+const CodeEditor = lazy(() => import('./CodeEditor'));
 
 export interface EditorValue {
   title: string;
@@ -18,14 +21,26 @@ export const DISPLAY_MODES: { value: DisplayMode; label: string; title: string }
   { value: 'fill', label: 'Fill', title: 'Designed for 1920×1080: scale to fill the screen, edges may be cut' },
 ];
 
+const AUTOSAVE_MS = 1500;
+type DraftStatus = { state: 'idle' } | { state: 'saving' } | { state: 'saved'; at: number } | { state: 'error' };
+
 export function LessonEditor({
+  draftKey,
   initial,
+  baseVersionId = null,
+  assetBaseUrl,
+  files,
   onSave,
   saving,
   error,
   saveLabel = 'Save lesson',
 }: {
+  /** 'new' or the lesson id; autosaved drafts are stored under this key. */
+  draftKey: string;
   initial: EditorValue;
+  baseVersionId?: string | null;
+  assetBaseUrl?: string | null;
+  files?: string[];
   onSave: (v: EditorValue) => void;
   saving: boolean;
   error?: string;
@@ -34,18 +49,49 @@ export function LessonEditor({
   const [v, setV] = useState(initial);
   const [titleTouched, setTitleTouched] = useState(Boolean(initial.title));
   const [pasteMsg, setPasteMsg] = useState('');
-  const area = useRef<HTMLTextAreaElement>(null);
+  const [status, setStatus] = useState<DraftStatus>({ state: 'idle' });
+  const draft = useDraft(draftKey);
+  // A draft left from an earlier session waits for the teacher to restore or discard it; autosave pauses meanwhile
+  // so it can't be overwritten by accident.
+  const [draftDecision, setDraftDecision] = useState<'pending' | 'done'>('pending');
+  const savedDraftOf = useRef<string>('');
   const dirty = v.html !== initial.html || v.title !== initial.title || v.displayMode !== initial.displayMode;
 
+  const leftover =
+    draftDecision === 'pending' && draft.data && (draft.data.html !== initial.html || draft.data.title !== initial.title) ? draft.data : null;
+  useEffect(() => {
+    if (draft.isFetched && !leftover && draftDecision === 'pending') setDraftDecision('done');
+  }, [draft.isFetched, leftover, draftDecision]);
+
+  // Autosave
+  useEffect(() => {
+    if (draftDecision !== 'done' || !dirty || !v.html.trim()) return;
+    const snapshot = JSON.stringify(v);
+    if (snapshot === savedDraftOf.current) return;
+    const t = setTimeout(async () => {
+      setStatus({ state: 'saving' });
+      try {
+        const r = await saveDraft(draftKey, { ...v, baseVersionId });
+        savedDraftOf.current = snapshot;
+        setStatus({ state: 'saved', at: r.savedAt });
+      } catch {
+        setStatus({ state: 'error' });
+      }
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [v, dirty, draftDecision, draftKey, baseVersionId]);
+
+  // Warn before closing the tab only if the latest change hasn't reached the server yet.
   useEffect(() => {
     if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warn = (e: BeforeUnloadEvent) => {
+      if (JSON.stringify(v) !== savedDraftOf.current) e.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, v]);
 
-  const setHtml = (html: string) =>
-    setV((prev) => ({ ...prev, html, title: titleTouched ? prev.title : guessTitle(html) || prev.title }));
+  const setHtml = (html: string) => setV((prev) => ({ ...prev, html, title: titleTouched ? prev.title : guessTitle(html) || prev.title }));
 
   const pasteFromClipboard = async () => {
     setPasteMsg('');
@@ -55,7 +101,6 @@ export function LessonEditor({
       setHtml(text);
     } catch {
       setPasteMsg('Your browser blocked clipboard access. Click in the code box and press Ctrl+V (⌘+V on Mac).');
-      area.current?.focus();
     }
   };
 
@@ -84,35 +129,79 @@ export function LessonEditor({
           />
         </label>
         <Segmented label="Display mode" value={v.displayMode} onChange={(displayMode) => setV({ ...v, displayMode })} options={DISPLAY_MODES} />
+        <DraftStatusText status={status} />
         <Button type="submit" size="lg" disabled={!canSave}>
           <Save className="size-5" /> {saving ? 'Saving…' : saveLabel}
         </Button>
       </div>
       {error && <Alert>{error}</Alert>}
+      {leftover && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-soft px-4 py-3 text-brand-text" role="status">
+          <History className="size-5 shrink-0" />
+          <span className="flex-1 font-medium">You have unsaved changes from {timeAgo(leftover.updatedAt)}.</span>
+          <Button
+            size="sm"
+            onClick={() => {
+              setV({ title: leftover.title || v.title, html: leftover.html, displayMode: leftover.displayMode });
+              setTitleTouched(true);
+              savedDraftOf.current = JSON.stringify({ title: leftover.title || v.title, html: leftover.html, displayMode: leftover.displayMode });
+              setDraftDecision('done');
+            }}
+          >
+            Restore them
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              discardDraft(draftKey).catch(() => {});
+              setDraftDecision('done');
+            }}
+          >
+            Discard
+          </Button>
+        </div>
+      )}
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-2">
         <div className="flex min-h-0 flex-col gap-3">
-          <Button size="lg" variant="secondary" onClick={pasteFromClipboard} className="h-16 border-2 border-dashed border-brand/40 text-brand-text">
+          <Button size="lg" variant="secondary" onClick={pasteFromClipboard} className="h-16 shrink-0 border-2 border-dashed border-brand/40 text-brand-text">
             <ClipboardPaste className="size-6" /> Paste from clipboard
           </Button>
           {pasteMsg && <Alert kind="warn">{pasteMsg}</Alert>}
-          <label className="flex min-h-0 flex-1 flex-col">
-            <span className="sr-only">Lesson HTML code</span>
-            <Textarea
-              ref={area}
-              value={v.html}
-              onChange={(e) => setHtml(e.target.value)}
-              spellCheck={false}
-              placeholder="…or paste your lesson's HTML code here (Ctrl+V)"
-              className="min-h-72 flex-1 resize-none font-mono text-[13px] leading-relaxed"
-            />
-          </label>
+          {files && files.length > 1 && (
+            <p className="flex items-start gap-2 text-sm text-muted">
+              <Files className="mt-0.5 size-4 shrink-0" />
+              This lesson has {files.length} files. You are editing the main page; images and other files stay as they are.
+            </p>
+          )}
+          <div className="min-h-72 flex-1 overflow-hidden rounded-xl border border-border bg-surface">
+            <Suspense fallback={<div className="p-4 text-sm text-muted">Loading editor…</div>}>
+              <CodeEditor value={v.html} onChange={setHtml} label="Lesson HTML code" />
+            </Suspense>
+          </div>
           <ExternalWarning html={v.html} />
         </div>
         <div className="min-h-80 lg:min-h-0">
-          <DraftPreview html={v.html} />
+          <DraftPreview html={v.html} baseUrl={assetBaseUrl} />
         </div>
       </div>
     </form>
+  );
+}
+
+function DraftStatusText({ status }: { status: DraftStatus }) {
+  const text =
+    status.state === 'saving'
+      ? 'Saving draft…'
+      : status.state === 'saved'
+        ? `Draft saved ${new Date(status.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        : status.state === 'error'
+          ? 'Draft not saved (offline?)'
+          : '';
+  return (
+    <span className={`min-w-32 text-sm ${status.state === 'error' ? 'text-danger' : 'text-muted'}`} aria-live="polite">
+      {text}
+    </span>
   );
 }

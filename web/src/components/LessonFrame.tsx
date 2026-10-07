@@ -8,12 +8,14 @@ export const DESIGN_H = 1080;
 
 export interface BridgeMessage {
   __classdeck: 1;
-  type: 'ready' | 'key' | 'activity' | 'preview-ready';
+  type: 'ready' | 'key' | 'activity' | 'preview-ready' | 'capture-result' | 'capture-error';
   key?: string;
   shift?: boolean;
   ctrl?: boolean;
   alt?: boolean;
   handled?: boolean;
+  nonce?: string;
+  dataUrl?: string;
 }
 
 export interface LessonFrameHandle {

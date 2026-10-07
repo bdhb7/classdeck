@@ -7,6 +7,7 @@ import { LibraryPage } from './routes/Library';
 import { NewLessonPage } from './routes/NewLesson';
 import { EditLessonPage, LessonDetailPage } from './routes/LessonPages';
 import { PresentPage } from './present/PresentPage';
+import { HistoryPage } from './routes/HistoryPage';
 
 function RequireAuth() {
   const { data: me, isLoading, error } = useMe();
@@ -30,6 +31,7 @@ export function App() {
             <Route path="/new" element={<NewLessonPage />} />
             <Route path="/lessons/:id" element={<LessonDetailPage />} />
             <Route path="/lessons/:id/edit" element={<EditLessonPage />} />
+            <Route path="/lessons/:id/history" element={<HistoryPage />} />
             <Route path="*" element={<p className="py-16 text-center text-muted">Page not found.</p>} />
           </Route>
         </Route>

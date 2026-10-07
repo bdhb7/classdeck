@@ -15,7 +15,14 @@ export const DEVICES: Record<Device, { label: string; w: number; h: number }> = 
  * Live preview of unsaved HTML. The code is posted into a fresh sandboxed page on the content
  * origin each time, so it gets exactly the same isolation as a saved lesson.
  */
-export function DraftPreview({ html, delay = 600 }: { html: string; delay?: number }) {
+/** Lets a draft of a multi-file lesson load its saved images/css/js. */
+function withBase(html: string, baseUrl: string) {
+  const tag = `<base href="${baseUrl.replace(/"/g, '&quot;')}">`;
+  const m = /<head(\s[^>]*)?>/i.exec(html);
+  return m ? html.slice(0, m.index + m[0].length) + tag + html.slice(m.index + m[0].length) : tag + html;
+}
+
+export function DraftPreview({ html, baseUrl, delay = 600 }: { html: string; baseUrl?: string | null; delay?: number }) {
   const { data: cfg } = useConfig();
   const [rendered, setRendered] = useState(html);
   const [generation, setGeneration] = useState(0);
@@ -34,7 +41,10 @@ export function DraftPreview({ html, delay = 600 }: { html: string; delay?: numb
   }, [html, rendered, delay]);
 
   const onMessage = (m: BridgeMessage) => {
-    if (m.type === 'preview-ready') frame.current?.post({ type: 'render', html: renderedRef.current });
+    if (m.type === 'preview-ready') {
+      const h = renderedRef.current;
+      frame.current?.post({ type: 'render', html: baseUrl ? withBase(h, baseUrl) : h });
+    }
   };
 
   const d = DEVICES[device];

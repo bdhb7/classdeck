@@ -27,6 +27,7 @@ export function NewLessonPage() {
       </div>
       {tab === 'paste' ? (
         <LessonEditor
+          draftKey="new"
           initial={{ title: '', html: '', displayMode: 'responsive' }}
           saving={save.isPending}
           error={save.error?.message}
@@ -49,8 +50,8 @@ function UploadBox() {
   const handle = (file?: File) => {
     setLocalError('');
     if (!file) return;
-    if (!/\.html?$/i.test(file.name)) return setLocalError('Please choose an .html file. (ZIP lessons are coming in the next update.)');
-    upload.mutate(file, { onSuccess: ({ id }) => navigate(`/lessons/${id}`, { replace: true }) });
+    if (!/\.(html?|zip)$/i.test(file.name)) return setLocalError('Please choose an .html or .zip file.');
+    upload.mutate(file, { onSuccess: ({ id, skipped }) => navigate(`/lessons/${id}`, { replace: true, state: { skipped } }) });
   };
 
   const onDrop = (e: DragEvent) => {
@@ -75,13 +76,16 @@ function UploadBox() {
       >
         <FileUp className="size-12 text-brand" />
         <div>
-          <p className="text-lg font-semibold">Drop your .html file here</p>
+          <p className="text-lg font-semibold">Drop your .html or .zip file here</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted">
+            A .zip can hold a lesson with several files: an index.html plus its images, sounds, CSS and JavaScript.
+          </p>
           <p className="mt-1 text-muted">or</p>
         </div>
         <Button size="lg" onClick={() => input.current?.click()} disabled={upload.isPending}>
           {upload.isPending ? 'Uploading…' : 'Choose a file'}
         </Button>
-        <input ref={input} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(e) => handle(e.target.files?.[0])} />
+        <input ref={input} type="file" accept=".html,.htm,.zip,text/html,application/zip" className="hidden" onChange={(e) => handle(e.target.files?.[0])} />
       </div>
     </div>
   );

@@ -50,10 +50,47 @@ export interface Lesson {
   createdAt: number;
   updatedAt: number;
   size?: number;
+  coverUrl: string | null;
+}
+
+export interface LessonInfo {
+  lesson: Lesson;
+  fileCount: number;
+  currentVersionId: string;
+  coverNeedsCapture: boolean;
+  coverCustom: boolean;
+  canEdit: boolean;
+  isOwner: boolean;
+}
+
+export interface LessonSource {
+  html: string;
+  versionId: string;
+  assetBaseUrl: string | null;
+  files?: string[];
+}
+
+export interface Draft {
+  title: string;
+  html: string;
+  displayMode: DisplayMode;
+  baseVersionId: string | null;
+  updatedAt: number;
+}
+
+export interface Version {
+  id: string;
+  n: number;
+  size: number;
+  createdAt: number;
+  author: string | null;
+  fileCount: number;
+  isCurrent: boolean;
 }
 
 export interface ViewInfo {
   title: string;
   displayMode: DisplayMode;
+  versionId: string;
   contentUrl: string;
 }

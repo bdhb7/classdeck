@@ -62,12 +62,75 @@
   window.addEventListener('pointerdown', activity, { passive: true });
   window.addEventListener('touchstart', activity, { passive: true });
 
+  var shotLib = null;
+  function loadScreenshotLib() {
+    if (!shotLib) {
+      shotLib = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = '/_cd/screenshot.js';
+        s.onload = function () {
+          var lib = window.modernScreenshot;
+          lib && lib.domToJpeg ? resolve(lib) : reject(new Error('screenshot library unavailable'));
+        };
+        s.onerror = function () { reject(new Error('screenshot library failed to load')); };
+        (document.head || document.documentElement).appendChild(s);
+      });
+    }
+    return shotLib;
+  }
+
+  // Renders what is currently visible into a small JPEG for the lesson's cover image.
+  // (Uses SVG foreignObject rather than a cloned iframe: nested iframes are cross-origin inside the sandbox.)
+  // The library makes a hidden "__SANDBOX__" iframe to look up default styles. Inside our sandbox that iframe is
+  // cross-origin, so reading its document throws. Reporting no contentWindow makes the library skip that
+  // optimisation (it just keeps every computed style). Only active while a capture runs.
+  function hideHelperFrames() {
+    var desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+    if (!desc || !desc.get) return function () {};
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+      configurable: true,
+      get: function () { return String(this.id).indexOf('__SANDBOX__') === 0 ? null : desc.get.call(this); },
+    });
+    return function () {
+      Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', desc);
+      document.querySelectorAll('iframe[id^="__SANDBOX__"]').forEach(function (f) { f.remove(); });
+    };
+  }
+
+  function capture(nonce, width) {
+    var restore = function () {};
+    loadScreenshotLib()
+      .then(function (lib) {
+        restore = hideHelperFrames();
+        var w = window.innerWidth, h = window.innerHeight;
+        var bg = getComputedStyle(document.body).backgroundColor;
+        var htmlBg = getComputedStyle(document.documentElement).backgroundColor;
+        var transparent = function (c) { return !c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)'; };
+        return lib.domToJpeg(document.documentElement, {
+          width: w, height: h, scale: Math.min(1, width / w), quality: 0.8,
+          backgroundColor: !transparent(htmlBg) ? htmlBg : !transparent(bg) ? bg : '#ffffff',
+          style: { transform: 'translate(' + -window.scrollX + 'px,' + -window.scrollY + 'px)' },
+          timeout: 4000,
+        });
+      })
+      .then(function (dataUrl) {
+        restore();
+        send({ type: 'capture-result', nonce: nonce, dataUrl: dataUrl });
+      })
+      .catch(function (e) {
+        restore();
+        send({ type: 'capture-error', nonce: nonce, error: String(e && e.message || e) });
+      });
+  }
+
   var cursorStyle = null;
   window.addEventListener('message', function (e) {
     if (e.source !== window.parent || !e.data || e.data.__classdeck !== 1) return;
     var d = e.data;
     if (d.type === 'focus') {
       window.focus();
+    } else if (d.type === 'capture') {
+      capture(String(d.nonce), Math.min(1280, Math.max(160, Number(d.width) || 640)));
     } else if (d.type === 'cursor') {
       if (d.hidden && !cursorStyle) {
         cursorStyle = document.createElement('style');

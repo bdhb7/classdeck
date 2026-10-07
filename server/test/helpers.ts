@@ -59,6 +59,24 @@ export class Client {
     return res;
   }
 
+  /** multipart/form-data upload of one file (plus optional text fields, sent first like a browser form). */
+  async upload(url: string, filename: string, data: Buffer | string, fields: Record<string, string> = {}) {
+    const boundary = '----classdeck' + Math.random().toString(16).slice(2);
+    const parts: Buffer[] = [];
+    for (const [k, v] of Object.entries(fields)) {
+      parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
+    }
+    parts.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`));
+    parts.push(Buffer.isBuffer(data) ? data : Buffer.from(data));
+    parts.push(Buffer.from(`\r\n--${boundary}--\r\n`));
+    return this.app.inject({
+      method: 'POST',
+      url,
+      payload: Buffer.concat(parts),
+      headers: { cookie: this.cookie, origin: APP, 'x-csrf-token': this.csrf, 'content-type': `multipart/form-data; boundary=${boundary}` },
+    });
+  }
+
   async refreshCsrf() {
     const me = await this.req('GET', '/api/auth/me');
     this.csrf = me.json().csrfToken;

@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { MonitorPlay, Pencil, Search, Upload, ClipboardPaste } from 'lucide-react';
-import { useLessons } from '../api/hooks';
+import { useLessons, useStorage } from '../api/hooks';
 import type { Lesson } from '../api/client';
 import { Alert, ButtonLink, Input, Spinner } from '../components/ui';
-import { coverGradient, timeAgo } from '../lib/format';
+import { coverGradient, formatBytes, timeAgo } from '../lib/format';
 import { startPresenting } from '../present/start';
 
 export function LibraryPage() {
   const { data: lessons, isLoading, error } = useLessons();
+  const storage = useStorage();
   const [q, setQ] = useState('');
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -21,7 +22,15 @@ export function LibraryPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">My Library</h1>
-          <p className="mt-1 text-muted">{lessons ? `${lessons.length} lesson${lessons.length === 1 ? '' : 's'}` : ' '}</p>
+          <p className="mt-1 text-muted">
+            {lessons ? `${lessons.length} lesson${lessons.length === 1 ? '' : 's'}` : ' '}
+            {storage.data && (
+              <span title="Storage used by your lessons, including older versions">
+                {' · '}
+                {formatBytes(storage.data.used)} of {formatBytes(storage.data.quota)} used
+              </span>
+            )}
+          </p>
         </div>
         <label className="relative w-full sm:w-80">
           <span className="sr-only">Search lessons</span>
@@ -49,9 +58,13 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
   return (
     <li className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm transition-shadow hover:shadow-md">
       <Link to={`/lessons/${lesson.id}`} className="relative block aspect-video" aria-label={`Open ${lesson.title}`}>
-        <div className="absolute inset-0 grid place-items-center p-4 text-center" style={{ background: coverGradient(lesson.id) }}>
-          <span className="line-clamp-3 text-xl font-bold text-white drop-shadow-sm">{lesson.title}</span>
-        </div>
+        {lesson.coverUrl ? (
+          <img src={lesson.coverUrl} alt="" loading="lazy" className="absolute inset-0 size-full bg-surface-2 object-cover" />
+        ) : (
+          <div className="absolute inset-0 grid place-items-center p-4 text-center" style={{ background: coverGradient(lesson.id) }}>
+            <span className="line-clamp-3 text-xl font-bold text-white drop-shadow-sm">{lesson.title}</span>
+          </div>
+        )}
       </Link>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="min-w-0">

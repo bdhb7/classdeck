@@ -40,7 +40,8 @@ export class BlobStore {
       fs.renameSync(tmp, file);
     }
     this.db
-      .prepare('INSERT OR IGNORE INTO blobs (hash, size, created_at) VALUES (?, ?, ?)')
+      // Re-storing existing bytes refreshes created_at, so the garbage collector's grace period protects them too.
+      .prepare('INSERT INTO blobs (hash, size, created_at) VALUES (?, ?, ?) ON CONFLICT(hash) DO UPDATE SET created_at = excluded.created_at')
       .run(hash, data.length, Date.now());
     return hash;
   }

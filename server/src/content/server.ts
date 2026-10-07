@@ -1,12 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import Fastify from 'fastify';
 import type { Ctx } from '../app.js';
 import type { Manifest } from '../storage/blobs.js';
 import { verifyContentToken } from './token.js';
 
-const BRIDGE_JS = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'bridge.js'));
+const here = path.dirname(fileURLToPath(import.meta.url));
+const BRIDGE_JS = fs.readFileSync(path.join(here, 'bridge.js'));
+// Loaded by the bridge on demand (only when the app asks for a thumbnail), from this origin so the CSP allows it.
+const require = createRequire(import.meta.url);
+const SCREENSHOT_JS = fs.readFileSync(path.join(path.dirname(require.resolve('modern-screenshot')), 'index.js'));
 const PREVIEW_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><script src="/_cd/bridge.js"></script><script>
 window.addEventListener('message', function onMsg(e) {
   if (e.source !== window.parent || !e.data || e.data.__classdeck !== 1 || e.data.type !== 'render') return;
@@ -84,6 +89,11 @@ export function buildContentServer(ctx: Ctx) {
     reply.header('Content-Security-Policy', csp);
     reply.header('Cache-Control', 'no-store');
     return reply.type('text/html; charset=utf-8').send(PREVIEW_HTML);
+  });
+
+  app.get('/_cd/screenshot.js', async (_req, reply) => {
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.type('text/javascript; charset=utf-8').send(SCREENSHOT_JS);
   });
 
   app.get('/healthz', async () => ({ ok: true }));

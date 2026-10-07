@@ -1,6 +1,6 @@
 # ClassDeck — Kế hoạch & tiến độ
 
-Cập nhật: 2026-10-07
+Cập nhật: 2026-10-07 (xong M2)
 
 ## Quyết định đã chốt
 - Triển khai: Linux VM + domain + HTTPS sau reverse proxy (Caddy/Nginx/NPM).
@@ -34,14 +34,19 @@ Cập nhật: 2026-10-07
 
 **Chưa kiểm chứng:** `docker compose build` (máy dev không có Docker).
 
-### ⏭ M2 — Trình soạn thảo + zip + phiên bản
-- [ ] CodeMirror 6 thay textarea (highlight HTML/CSS/JS)
-- [ ] Tự động lưu nháp (autosave)
-- [ ] Upload `.zip` (index.html + assets): giới hạn kích thước, chống zip-slip/zip bomb, whitelist đuôi file, quota
-- [ ] Lịch sử phiên bản: danh sách, xem trước, khôi phục
-- [ ] Ảnh bìa: tự chụp thumbnail (html2canvas trong iframe) hoặc upload
+### ✅ M2 — Trình soạn thảo + zip + phiên bản
+- [x] CodeMirror 6 (highlight HTML/CSS/JS, dark mode, tải lười để thư viện/trình chiếu không nặng thêm)
+- [x] Tự động lưu nháp lên server (1,5s sau khi ngừng gõ); mở lại thấy "You have unsaved changes" → Restore/Discard
+- [x] Upload `.zip`: đọc trong RAM, không giải nén ra đĩa; chặn `..`/đường dẫn tuyệt đối/symlink/zip mã hóa; giới hạn số file, tổng dung lượng thật sau giải nén, tỉ lệ nén (zip bomb); bỏ qua & báo file không được phép; tự bỏ thư mục gốc chung
+- [x] Quota dung lượng theo user (hiện "x of 1 GB used" ở thư viện)
+- [x] Sửa trang chính của bài nhiều file (ảnh/css/js giữ nguyên, preview vẫn tải đúng tài nguyên)
+- [x] "Upload new version" (.html/.zip) cho bài có sẵn
+- [x] Lịch sử phiên bản: danh sách, xem trước, khôi phục (khôi phục = tạo bản mới, nên hoàn tác được)
+- [x] Dọn file không còn dùng (GC hằng giờ, có thời gian ân hạn 1h)
+- [x] Ảnh bìa: tự chụp từ bài (trong sandbox, bằng modern-screenshot) hoặc upload PNG/JPEG/WebP; bài mẫu có sẵn ảnh bìa
+- [x] Test: 45 test API (thêm zip-slip, symlink, zip bomb, khai man kích thước, quota, phiên bản, IDOR phiên bản, GC, ảnh bìa, nháp) + 6 E2E
 
-### M3 — Quản lý thư viện
+### ⏭ M3 — Quản lý thư viện
 - [ ] Mô tả, cấp độ A1–C2, kỹ năng, tag; thư mục 2 cấp
 - [ ] Tìm kiếm FTS5, lọc, sắp xếp, yêu thích, phân trang
 - [ ] Nhân bản bài; thùng rác (khôi phục trong 30 ngày, tự dọn file)
@@ -74,4 +79,5 @@ Cập nhật: 2026-10-07
 ## Ghi chú thiết kế
 - `localStorage` trong bài là bộ nhớ tạm (mất khi tải lại trang), vì iframe sandbox không có storage thật. Đổi lại các bài không đọc được dữ liệu của nhau.
 - `connect-src` của bài mặc định chỉ cho các CDN trong allowlist; bài gọi API ngoài (từ điển, TTS…) cần admin thêm host vào `CONTENT_CONNECT_ALLOWLIST`.
+- Ảnh bìa tự động là ảnh chụp lúc mở trang chi tiết bài (sau khi lưu). Bài cần bấm mới hiện nội dung thì ảnh chụp là màn hình đầu tiên; muốn đẹp hơn thì upload ảnh.
 - `REGISTRATION_MODE` mặc định `open` để giáo viên tự đăng ký; nên chuyển sang `invite` sau khi mọi người đã vào (UI admin ở M6, hiện chỉnh qua `.env`).
