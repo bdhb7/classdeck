@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Past Simple Quiz</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(135deg, #0f766e, #134e4a);
+    color: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .wrap { width: min(86vw, 150vh); display: flex; flex-direction: column; gap: 4vh; }
+  .top { display: flex; justify-content: space-between; font-size: 3.5vh; opacity: .9; font-weight: 600; }
+  .progress { height: 1.2vh; background: rgba(255,255,255,.2); border-radius: 1vh; overflow: hidden; }
+  .progress div { height: 100%; background: #fde047; transition: width .4s; }
+  .q { font-size: 7vh; font-weight: 700; line-height: 1.25; }
+  .q b { color: #fde047; border-bottom: .5vh dashed #fde047; padding: 0 1vh; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5vh; }
+  .opt {
+    font: inherit; font-size: 5vh; font-weight: 600; text-align: left; padding: 3vh 4vh; border-radius: 2.5vh;
+    border: .4vh solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; cursor: pointer;
+    display: flex; gap: 2.5vh; align-items: center; transition: transform .15s, background .2s;
+  }
+  .opt:hover { transform: translateY(-.4vh); background: rgba(255,255,255,.18); }
+  .opt .k { display: inline-grid; place-items: center; width: 6vh; height: 6vh; border-radius: 50%; background: rgba(255,255,255,.2); font-size: 3.5vh; }
+  .opt.right { background: #16a34a; border-color: #bbf7d0; }
+  .opt.wrong { background: #dc2626; border-color: #fecaca; animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-1.5vh); } 75% { transform: translateX(1.5vh); } }
+  .feedback { min-height: 6vh; font-size: 4vh; text-align: center; }
+  .end { text-align: center; display: none; flex-direction: column; gap: 4vh; align-items: center; }
+  .end .score { font-size: 16vh; font-weight: 800; color: #fde047; }
+  .end button { font: inherit; font-size: 4vh; padding: 2vh 6vh; border-radius: 999px; border: 0; background: #fde047; color: #134e4a; font-weight: 700; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="wrap" id="quiz">
+    <div class="top"><span>⏳ Past Simple</span><span id="count"></span><span id="score"></span></div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="q" id="question"></div>
+    <div class="opts" id="opts"></div>
+    <div class="feedback" id="fb">Press 1–4 or click an answer</div>
+  </div>
+  <div class="end" id="end">
+    <div style="font-size:6vh">🎉 Great job!</div>
+    <div class="score" id="final"></div>
+    <button id="again">Play again</button>
+  </div>
+<script>
+  const qs = [
+    { q: 'Yesterday I ___ to the park.', a: ['go', 'went', 'gone', 'goes'], c: 1 },
+    { q: 'She ___ a delicious cake last weekend.', a: ['made', 'make', 'makes', 'making'], c: 0 },
+    { q: 'We ___ TV last night.', a: ['watch', 'watches', 'watched', 'watching'], c: 2 },
+    { q: '___ you see the film on Saturday?', a: ['Do', 'Did', 'Does', 'Done'], c: 1 },
+    { q: 'They ___ at home yesterday.', a: ['wasn\'t', 'weren\'t', 'isn\'t', 'aren\'t'], c: 1 },
+    { q: 'He ___ his homework two hours ago.', a: ['finish', 'finishes', 'finishing', 'finished'], c: 3 },
+  ];
+  let i = 0, score = 0, locked = false;
+  const $ = (id) => document.getElementById(id);
+  function render() {
+    const q = qs[i];
+    locked = false;
+    $('count').textContent = 'Question ' + (i + 1) + ' / ' + qs.length;
+    $('score').textContent = '⭐ ' + score;
+    $('bar').style.width = (i / qs.length * 100) + '%';
+    $('question').innerHTML = q.q.replace('___', '<b>&nbsp;?&nbsp;</b>');
+    $('fb').textContent = 'Press 1–4 or click an answer';
+    $('opts').innerHTML = '';
+    q.a.forEach((txt, k) => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.innerHTML = '<span class="k">' + (k + 1) + '</span>';
+      b.append(txt);
+      b.onclick = () => answer(k);
+      $('opts').appendChild(b);
+    });
+  }
+  function answer(k) {
+    if (locked) return;
+    locked = true;
+    const q = qs[i], btns = $('opts').children;
+    if (k === q.c) { score++; btns[k].classList.add('right'); $('fb').textContent = '✅ Correct!'; }
+    else { btns[k].classList.add('wrong'); btns[q.c].classList.add('right'); $('fb').textContent = '❌ The answer is "' + q.a[q.c] + '"'; }
+    $('question').querySelector('b').textContent = q.a[q.c];
+    $('score').textContent = '⭐ ' + score;
+    setTimeout(next, 1600);
+  }
+  function next() {
+    i++;
+    if (i < qs.length) return render();
+    $('quiz').style.display = 'none';
+    $('end').style.display = 'flex';
+    $('final').textContent = score + ' / ' + qs.length;
+    localStorage.setItem('pastSimpleBest', Math.max(score, +(localStorage.getItem('pastSimpleBest') || 0)));
+  }
+  $('again').onclick = () => { i = 0; score = 0; $('end').style.display = 'none'; $('quiz').style.display = 'flex'; render(); };
+  document.addEventListener('keydown', (e) => {
+    if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
+  });
+  render();
+</script>
+</body>
+</html>

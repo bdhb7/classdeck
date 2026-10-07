@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Animal Flashcards</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 20% 20%, #fef3c7, #fde68a 40%, #fbbf24);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh;
+    color: #1f2937; overflow: hidden; user-select: none;
+  }
+  h1 { font-size: 5vh; letter-spacing: .02em; }
+  .scene { width: min(70vw, 110vh); aspect-ratio: 16 / 9; perspective: 2000px; cursor: pointer; }
+  .card { position: relative; width: 100%; height: 100%; transition: transform .6s cubic-bezier(.3,1.3,.5,1); transform-style: preserve-3d; }
+  .card.flipped { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; backface-visibility: hidden; border-radius: 4vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh;
+    background: #fff; box-shadow: 0 3vh 6vh rgba(120, 53, 15, .25);
+  }
+  .front .emoji { font-size: 28vh; line-height: 1; }
+  .back { transform: rotateY(180deg); background: #1e3a8a; color: #fff; }
+  .back .word { font-size: 14vh; font-weight: 800; }
+  .back .ipa { font-size: 5vh; opacity: .8; }
+  .back .example { font-size: 4vh; opacity: .95; max-width: 80%; text-align: center; font-style: italic; }
+  .hint { font-size: 3vh; opacity: .7; }
+  .bar { display: flex; align-items: center; gap: 3vh; font-size: 3.5vh; font-weight: 600; }
+  button {
+    font: inherit; border: 0; border-radius: 999px; padding: 1.4vh 3.5vh; cursor: pointer;
+    background: #1e3a8a; color: #fff; box-shadow: 0 .6vh 0 #172554;
+  }
+  button:active { transform: translateY(.4vh); box-shadow: 0 .2vh 0 #172554; }
+</style>
+</head>
+<body>
+  <h1>🐾 Animal Flashcards</h1>
+  <div class="scene" id="scene" title="Click or press Space to flip">
+    <div class="card" id="card">
+      <div class="face front"><div class="emoji" id="emoji"></div><div class="hint">What is this animal? (Space to flip)</div></div>
+      <div class="face back"><div class="word" id="word"></div><div class="ipa" id="ipa"></div><div class="example" id="example"></div></div>
+    </div>
+  </div>
+  <div class="bar">
+    <button id="prev" aria-label="Previous card">◀ Prev</button>
+    <span id="count"></span>
+    <button id="next" aria-label="Next card">Next ▶</button>
+  </div>
+<script>
+  const cards = [
+    { e: '🐘', w: 'elephant', ipa: '/ˈel.ɪ.fənt/', ex: 'The elephant has a long trunk.' },
+    { e: '🦒', w: 'giraffe', ipa: '/dʒɪˈrɑːf/', ex: 'A giraffe can eat leaves from tall trees.' },
+    { e: '🐧', w: 'penguin', ipa: '/ˈpeŋ.ɡwɪn/', ex: 'Penguins cannot fly, but they swim very well.' },
+    { e: '🦋', w: 'butterfly', ipa: '/ˈbʌt.ə.flaɪ/', ex: 'The butterfly is sitting on a flower.' },
+    { e: '🐢', w: 'turtle', ipa: '/ˈtɜː.təl/', ex: 'The turtle walks very slowly.' },
+    { e: '🦉', w: 'owl', ipa: '/aʊl/', ex: 'Owls are awake at night.' },
+  ];
+  let i = 0;
+  const $ = (id) => document.getElementById(id);
+  function show() {
+    const c = cards[i];
+    $('card').classList.remove('flipped');
+    $('emoji').textContent = c.e;
+    $('word').textContent = c.w;
+    $('ipa').textContent = c.ipa;
+    $('example').textContent = c.ex;
+    $('count').textContent = (i + 1) + ' / ' + cards.length;
+  }
+  const flip = () => $('card').classList.toggle('flipped');
+  const go = (d) => { i = (i + d + cards.length) % cards.length; show(); };
+  $('scene').onclick = flip;
+  $('prev').onclick = () => go(-1);
+  $('next').onclick = () => go(1);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { flip(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { go(1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { go(-1); e.preventDefault(); }
+  });
+  show();
+</script>
+</body>
+</html>

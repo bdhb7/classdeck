@@ -1,0 +1,24 @@
+import { loadConfig } from './config.js';
+import { buildApp, buildContentServer, createContext } from './app.js';
+
+const cfg = loadConfig();
+const ctx = createContext(cfg);
+const app = await buildApp(ctx);
+const content = buildContentServer(ctx);
+
+await content.listen({ host: cfg.host, port: cfg.contentPort });
+await app.listen({ host: cfg.host, port: cfg.appPort });
+app.log.info(`ClassDeck app → ${cfg.appOrigin} (port ${cfg.appPort}); content → ${cfg.contentOrigin} (port ${cfg.contentPort}); data in ${cfg.dataDir}`);
+
+// Hourly housekeeping: drop expired sessions.
+setInterval(() => {
+  ctx.db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+}, 3600_000).unref();
+
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(sig, async () => {
+    await Promise.allSettled([app.close(), content.close()]);
+    ctx.db.close();
+    process.exit(0);
+  });
+}

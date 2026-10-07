@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Matching Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #312e81; background-image: radial-gradient(circle at 80% 10%, #6d28d9 0, transparent 50%), radial-gradient(circle at 10% 90%, #be185d 0, transparent 45%);
+    color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; overflow: hidden;
+  }
+  h1 { font-size: 6vh; }
+  .sub { font-size: 3vh; opacity: .8; margin-top: -2.5vh; }
+  .board { display: grid; grid-template-columns: 1fr 1.6fr; gap: 2.2vh 8vh; width: min(88vw, 150vh); }
+  .col { display: flex; flex-direction: column; gap: 2.2vh; }
+  .tile {
+    font: inherit; font-size: 3.8vh; padding: 2.2vh 3vh; border-radius: 2vh; border: .4vh solid transparent;
+    background: rgba(255,255,255,.12); color: #fff; cursor: pointer; text-align: left; transition: all .2s;
+  }
+  .tile.word { font-weight: 700; font-size: 4.4vh; text-align: center; }
+  .tile:hover:not(.done) { background: rgba(255,255,255,.22); }
+  .tile.sel { border-color: #fde047; background: rgba(253,224,71,.2); }
+  .tile.done { background: #059669; cursor: default; opacity: .85; }
+  .tile.bad { background: #e11d48; animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-1vh); } 75% { transform: translateX(1vh); } }
+  .status { font-size: 4vh; font-weight: 600; min-height: 5vh; }
+</style>
+</head>
+<body>
+  <h1>🧩 Match the Word to its Meaning</h1>
+  <div class="sub">Click a word, then click its meaning</div>
+  <div class="board"><div class="col" id="words"></div><div class="col" id="defs"></div></div>
+  <div class="status" id="status"></div>
+<script>
+  const pairs = [
+    ['brave', 'not afraid of danger'],
+    ['curious', 'wanting to know or learn something'],
+    ['generous', 'happy to give money, time or help'],
+    ['honest', 'always telling the truth'],
+    ['patient', 'able to wait calmly without getting angry'],
+  ];
+  const shuffle = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  let selected = null, done = 0;
+  const $ = (id) => document.getElementById(id);
+  function tile(text, idx, cls) {
+    const b = document.createElement('button');
+    b.className = 'tile ' + cls; b.textContent = text; b.dataset.idx = idx;
+    return b;
+  }
+  shuffle(pairs.map((p, i) => [p[0], i])).forEach(([w, i]) => {
+    const b = tile(w, i, 'word');
+    b.onclick = () => { if (b.classList.contains('done')) return; document.querySelectorAll('.word.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); selected = b; };
+    $('words').appendChild(b);
+  });
+  shuffle(pairs.map((p, i) => [p[1], i])).forEach(([d, i]) => {
+    const b = tile(d, i, 'def');
+    b.onclick = () => {
+      if (!selected || b.classList.contains('done')) return;
+      if (selected.dataset.idx === b.dataset.idx) {
+        selected.classList.remove('sel'); selected.classList.add('done'); b.classList.add('done');
+        selected = null; done++;
+        $('status').textContent = done === pairs.length ? '🎉 All matched! Well done!' : '✅ ' + done + ' / ' + pairs.length;
+      } else {
+        b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 400);
+        $('status').textContent = 'Try again!';
+      }
+    };
+    $('defs').appendChild(b);
+  });
+</script>
+</body>
+</html>

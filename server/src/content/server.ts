@@ -1,0 +1,100 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Fastify from 'fastify';
+import type { Ctx } from '../app.js';
+import type { Manifest } from '../storage/blobs.js';
+import { verifyContentToken } from './token.js';
+
+const BRIDGE_JS = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'bridge.js'));
+const SANDBOX = 'sandbox allow-scripts allow-forms allow-popups allow-modals';
+
+export function contentCsp(ctx: Ctx) {
+  const cdn = ctx.cfg.cdnAllowlist.join(' ');
+  const connect = ctx.cfg.connectAllowlist.join(' ');
+  return [
+    `default-src 'self' ${cdn}`,
+    `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: ${cdn}`,
+    `style-src 'self' 'unsafe-inline' ${cdn}`,
+    `img-src 'self' data: blob: ${cdn}`,
+    `media-src 'self' data: blob: ${cdn}`,
+    `font-src 'self' data: ${cdn}`,
+    `connect-src 'self' data: blob: ${connect}`,
+    `worker-src 'self' blob:`,
+    `frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com`,
+    `object-src 'none'`,
+    `base-uri 'self'`,
+    `form-action 'none'`,
+    `frame-ancestors ${ctx.cfg.appOrigin}`,
+    SANDBOX,
+  ].join('; ');
+}
+
+/** Inserts the bridge script as early as possible without pushing the page into quirks mode. */
+export function injectBridge(html: string) {
+  const tag = '<script src="/_cd/bridge.js"></script>';
+  for (const re of [/<head(\s[^>]*)?>/i, /<html(\s[^>]*)?>/i, /<!doctype[^>]*>/i]) {
+    const m = re.exec(html);
+    if (m) return html.slice(0, m.index + m[0].length) + tag + html.slice(m.index + m[0].length);
+  }
+  return tag + html;
+}
+
+/**
+ * The content server: a separate Fastify instance on its own port/origin.
+ * It has no cookie parsing, no API routes and no knowledge of users — only signed URLs.
+ */
+export function buildContentServer(ctx: Ctx) {
+  const app = Fastify({ logger: ctx.logger, trustProxy: ctx.cfg.trustProxy as boolean });
+  const csp = contentCsp(ctx);
+  const versionStmt = ctx.db.prepare(
+    `SELECT v.manifest FROM lesson_versions v JOIN lessons l ON l.id = v.lesson_id
+     JOIN users u ON u.id = l.owner_id
+     WHERE v.id = ? AND u.status = 'active'`,
+  );
+
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+    // Lessons run in opaque-origin sandboxes; module scripts, fonts and fetch() of their own files need CORS.
+    // No credentials are ever involved, so a wildcard is safe here.
+    reply.header('Access-Control-Allow-Origin', '*');
+  });
+
+  app.get('/_cd/bridge.js', async (_req, reply) => {
+    reply.header('Cache-Control', 'public, max-age=300');
+    return reply.type('text/javascript; charset=utf-8').send(BRIDGE_JS);
+  });
+
+  app.get('/healthz', async () => ({ ok: true }));
+
+  app.get<{ Params: { token: string; '*': string } }>('/v/:token/*', async (req, reply) => {
+    const versionId = verifyContentToken(ctx.cfg.contentSecret, req.params.token);
+    if (!versionId) return reply.code(404).type('text/plain').send('This lesson link has expired. Please reopen it from ClassDeck.');
+    const row = versionStmt.get(versionId) as { manifest: string } | undefined;
+    if (!row) return reply.code(404).type('text/plain').send('Not found');
+    const manifest = JSON.parse(row.manifest) as Manifest;
+
+    let rel: string;
+    try {
+      rel = decodeURIComponent(req.params['*'] || manifest.entry);
+    } catch {
+      return reply.code(400).send('Bad path');
+    }
+    if (rel.endsWith('/')) rel += 'index.html';
+    const file = Object.hasOwn(manifest.files, rel) ? manifest.files[rel] : undefined;
+    if (!file) return reply.code(404).type('text/plain').send('Not found');
+
+    reply.header('Cache-Control', 'private, max-age=3600');
+    reply.header('Content-Security-Policy', csp);
+    reply.type(file.t);
+    if (file.t.startsWith('text/html')) {
+      return reply.send(injectBridge(ctx.blobs.read(file.h).toString('utf8')));
+    }
+    return reply.send(ctx.blobs.stream(file.h));
+  });
+
+  app.setNotFoundHandler((_req, reply) => reply.code(404).type('text/plain').send('Not found'));
+  return app;
+}
