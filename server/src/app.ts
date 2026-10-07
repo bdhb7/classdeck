@@ -111,7 +111,7 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
     db.prepare('SELECT 1').get();
     return { ok: true };
   });
-  app.get('/api/config', async () => ({ contentOrigin: cfg.contentOrigin }));
+  app.get('/api/config', async () => ({ contentOrigin: cfg.contentOrigin, cdnAllowlist: cfg.cdnAllowlist }));
 
   await app.register(authRoutes, ctx);
   await app.register(lessonRoutes, ctx);

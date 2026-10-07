@@ -107,8 +107,9 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = idParams.parse(req.params);
     const lesson = requireLessonAccess(ctx, u, id, 'view');
     const manifest = currentManifest(ctx, lesson);
+    const size = Object.values(manifest.files).reduce((n, f) => n + f.s, 0);
     return {
-      lesson: lessonDto(lesson),
+      lesson: lessonDto({ ...lesson, size }),
       fileCount: Object.keys(manifest.files).length,
       canEdit: true,
       isOwner: lesson.owner_id === u.id,

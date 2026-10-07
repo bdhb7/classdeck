@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { Maximize, Minimize, Minus, Plus, X } from 'lucide-react';
+import { useViewInfo } from '../api/hooks';
+import type { DisplayMode } from '../api/client';
+import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../components/LessonFrame';
+import { readPref, writePref } from '../lib/storage';
+
+const IDLE_MS = 3000;
+const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+
+export function PresentPage() {
+  const { id = '' } = useParams();
+  const view = useViewInfo(id);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const exit = useCallback(() => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (location.key !== 'default') navigate(-1);
+    else navigate(`/lessons/${id}`, { replace: true });
+  }, [navigate, location.key, id]);
+
+  if (view.error) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-black p-6 text-center text-white">
+        <div className="space-y-4">
+          <p className="text-xl">{view.error.message}</p>
+          <button onClick={exit} className="rounded-xl bg-white/15 px-5 py-3 font-semibold hover:bg-white/25">
+            Go back
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!view.data) return <div className="min-h-dvh bg-black" />;
+  return <Presenter lessonKey={id} src={view.data.contentUrl} title={view.data.title} defaultMode={view.data.displayMode} onExit={exit} />;
+}
+
+export function Presenter({
+  lessonKey,
+  src,
+  title,
+  defaultMode,
+  onExit,
+  onKey,
+  extraControls,
+}: {
+  lessonKey: string;
+  src: string;
+  title: string;
+  defaultMode: DisplayMode;
+  onExit: () => void;
+  /** Gets keys the lesson did not handle (used by playlists for next/prev). Return true if consumed. */
+  onKey?: (m: BridgeMessage) => boolean;
+  extraControls?: React.ReactNode;
+}) {
+  const frame = useRef<LessonFrameHandle>(null);
+  const [mode, setMode] = useState<DisplayMode>(() => readPref(`mode.${lessonKey}`, defaultMode));
+  const [zoom, setZoom] = useState<number>(() => readPref(`zoom.${lessonKey}`, 1));
+  const [idle, setIdle] = useState(false);
+  const [isFs, setIsFs] = useState(() => Boolean(document.fullscreenElement));
+  const [askFs, setAskFs] = useState(() => !document.fullscreenElement && Boolean(document.fullscreenEnabled));
+  const wasFs = useRef(Boolean(document.fullscreenElement));
+  const idleTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => writePref(`mode.${lessonKey}`, mode), [lessonKey, mode]);
+  useEffect(() => writePref(`zoom.${lessonKey}`, zoom), [lessonKey, zoom]);
+
+  // --- auto-hide toolbar and cursor ---
+  const wake = useCallback(() => {
+    setIdle(false);
+    window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => setIdle(true), IDLE_MS);
+  }, []);
+  useEffect(() => {
+    wake();
+    window.addEventListener('mousemove', wake);
+    window.addEventListener('pointerdown', wake);
+    return () => {
+      window.removeEventListener('mousemove', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.clearTimeout(idleTimer.current);
+    };
+  }, [wake]);
+  useEffect(() => frame.current?.post({ type: 'cursor', hidden: idle }), [idle]);
+
+  // --- fullscreen: leaving fullscreen (Esc) ends the presentation ---
+  useEffect(() => {
+    const onChange = () => {
+      const fs = Boolean(document.fullscreenElement);
+      setIsFs(fs);
+      if (fs) {
+        wasFs.current = true;
+        setAskFs(false);
+      } else if (wasFs.current) {
+        onExit();
+      }
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, [onExit]);
+
+  const toggleFs = () => {
+    if (document.fullscreenElement) {
+      wasFs.current = false; // leaving via the button keeps the presentation open in a window
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }
+    frame.current?.focus();
+  };
+
+  // --- keep the screen awake (TVs and laptops dim otherwise) ---
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let disposed = false;
+    const acquire = async () => {
+      try {
+        if (document.visibilityState === 'visible' && 'wakeLock' in navigator) {
+          lock = await navigator.wakeLock.request('screen');
+          if (disposed) lock.release().catch(() => {});
+        }
+      } catch {
+        /* not supported or denied: nothing else to do */
+      }
+    };
+    acquire();
+    const onVis = () => document.visibilityState === 'visible' && acquire();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVis);
+      lock?.release().catch(() => {});
+    };
+  }, []);
+
+  // --- keyboard ---
+  const zoomBy = (dir: 1 | -1) =>
+    setZoom((z) => {
+      const i = ZOOM_STEPS.findIndex((s) => s >= z - 0.001);
+      const next = ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, (i < 0 ? ZOOM_STEPS.length - 1 : i) + dir))];
+      return next;
+    });
+
+  const handleKey = (m: BridgeMessage) => {
+    if (m.handled) return;
+    if (onKey?.(m)) return;
+    if (m.key === 'Escape') onExit();
+  };
+
+  // Keys pressed while focus is on the presenter itself (e.g. after clicking the toolbar).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('[data-toolbar]') && (e.key === ' ' || e.key === 'Enter')) return;
+      const m: BridgeMessage = { __classdeck: 1, type: 'key', key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, handled: false };
+      if (e.key === 'Escape' || onKey?.(m)) {
+        e.preventDefault();
+        if (e.key === 'Escape') onExit();
+        return;
+      }
+      // Anything else belongs to the lesson: hand focus back so the next press reaches it.
+      frame.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onExit, onKey]);
+
+  const onMessage = (m: BridgeMessage) => {
+    if (m.type === 'ready') frame.current?.focus();
+    else if (m.type === 'activity') wake();
+    else if (m.type === 'key') handleKey(m);
+  };
+
+  const tb = 'grid size-11 place-items-center rounded-xl text-white/90 hover:bg-white/15 hover:text-white';
+  return (
+    <div className={`fixed inset-0 bg-black ${idle ? 'cursor-none' : ''}`}>
+      <LessonFrame ref={frame} src={src} title={title} mode={mode} zoom={zoom} onMessage={onMessage} className="size-full" />
+
+      <div
+        data-toolbar
+        onMouseEnter={wake}
+        onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
+        className={`absolute top-3 right-3 flex items-center gap-1 rounded-2xl bg-black/70 p-1.5 shadow-lg backdrop-blur transition-opacity duration-300 ${
+          idle ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
+        {extraControls}
+        <div className="flex rounded-xl bg-white/10 p-0.5" role="radiogroup" aria-label="Display mode">
+          {(
+            [
+              ['responsive', 'Auto'],
+              ['fit', 'Fit'],
+              ['fill', 'Fill'],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              role="radio"
+              aria-checked={mode === m}
+              onClick={() => setMode(m)}
+              className={`h-10 rounded-lg px-3 text-sm font-semibold ${mode === m ? 'bg-white text-black' : 'text-white/85 hover:text-white'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button className={tb} onClick={() => zoomBy(-1)} aria-label="Zoom out" title="Zoom out">
+          <Minus className="size-5" />
+        </button>
+        <button
+          className="h-11 min-w-14 rounded-xl px-1 text-sm font-semibold text-white/90 tabular-nums hover:bg-white/15"
+          onClick={() => setZoom(1)}
+          title="Reset zoom"
+          aria-label={`Zoom ${Math.round(zoom * 100)}%, click to reset`}
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button className={tb} onClick={() => zoomBy(1)} aria-label="Zoom in" title="Zoom in">
+          <Plus className="size-5" />
+        </button>
+        {document.fullscreenEnabled && (
+          <button className={tb} onClick={toggleFs} aria-label={isFs ? 'Exit full screen' : 'Full screen'} title={isFs ? 'Exit full screen' : 'Full screen'}>
+            {isFs ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
+          </button>
+        )}
+        <button className={`${tb} bg-white/10`} onClick={onExit} aria-label="Stop presenting" title="Stop presenting (Esc)">
+          <X className="size-5" />
+        </button>
+      </div>
+
+      {askFs && (
+        <div className="absolute inset-0 grid place-items-center bg-black/60 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-4 text-white">
+            <button
+              autoFocus
+              onClick={() => {
+                document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+                setAskFs(false);
+                frame.current?.focus();
+              }}
+              className="flex items-center gap-3 rounded-2xl bg-white px-8 py-5 text-xl font-bold text-black shadow-xl hover:bg-white/90"
+            >
+              <Maximize className="size-7" /> Start full screen
+            </button>
+            <button
+              onClick={() => {
+                setAskFs(false);
+                frame.current?.focus();
+              }}
+              className="rounded-lg px-3 py-2 font-semibold text-white/80 hover:text-white"
+            >
+              Stay in this window
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

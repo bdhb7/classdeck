@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Semantic color tokens; components use these instead of raw palette colors so dark mode is one switch. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-bg: #f6f7fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f3f9;
+  --color-border: #e3e6ef;
+  --color-text: #161a2b;
+  --color-muted: #5b6178;
+  --color-brand: #4f46e5;
+  --color-brand-hover: #4338ca;
+  --color-brand-soft: #eef0ff;
+  --color-brand-text: #3730a3;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fef2f2;
+  --color-ok: #059669;
+  --color-warn-soft: #fff7e6;
+  --color-warn-text: #8a5300;
+}
+
+@layer base {
+  .dark {
+    --color-bg: #0e1120;
+    --color-surface: #171b2e;
+    --color-surface-2: #1f2440;
+    --color-border: #2c3253;
+    --color-text: #eceef8;
+    --color-muted: #a2a8c3;
+    --color-brand: #7c83ff;
+    --color-brand-hover: #969cff;
+    --color-brand-soft: #262b52;
+    --color-brand-text: #c9ccff;
+    --color-danger: #f87171;
+    --color-danger-soft: #3a1720;
+    --color-ok: #34d399;
+    --color-warn-soft: #3a2a0c;
+    --color-warn-text: #ffd48a;
+  }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body {
+    @apply bg-bg text-text font-sans antialiased;
+    font-size: 16px;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}

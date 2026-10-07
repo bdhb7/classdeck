@@ -7,7 +7,18 @@ import type { Manifest } from '../storage/blobs.js';
 import { verifyContentToken } from './token.js';
 
 const BRIDGE_JS = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'bridge.js'));
-const SANDBOX = 'sandbox allow-scripts allow-forms allow-popups allow-modals';
+const PREVIEW_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><script src="/_cd/bridge.js"></script><script>
+window.addEventListener('message', function onMsg(e) {
+  if (e.source !== window.parent || !e.data || e.data.__classdeck !== 1 || e.data.type !== 'render') return;
+  window.removeEventListener('message', onMsg);
+  document.open();
+  document.write(String(e.data.html));
+  document.close();
+});
+window.parent.postMessage({ __classdeck: 1, type: 'preview-ready' }, '*');
+</script></head><body></body></html>`;
+
+const SANDBOX ='sandbox allow-scripts allow-forms allow-popups allow-modals';
 
 export function contentCsp(ctx: Ctx) {
   const cdn = ctx.cfg.cdnAllowlist.join(' ');
@@ -65,6 +76,14 @@ export function buildContentServer(ctx: Ctx) {
   app.get('/_cd/bridge.js', async (_req, reply) => {
     reply.header('Cache-Control', 'public, max-age=300');
     return reply.type('text/javascript; charset=utf-8').send(BRIDGE_JS);
+  });
+
+  // Live preview of unsaved code: the editor loads this page fresh for each render and posts the HTML in.
+  // It runs under the same sandbox CSP as saved lessons, and frame-ancestors limits who can drive it.
+  app.get('/_cd/preview', async (_req, reply) => {
+    reply.header('Content-Security-Policy', csp);
+    reply.header('Cache-Control', 'no-store');
+    return reply.type('text/html; charset=utf-8').send(PREVIEW_HTML);
   });
 
   app.get('/healthz', async () => ({ ok: true }));

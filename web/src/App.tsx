@@ -1,0 +1,39 @@
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { useMe } from './api/hooks';
+import { AppLayout } from './components/Layout';
+import { Alert, Spinner } from './components/ui';
+import { LoginPage, RegisterPage } from './routes/Auth';
+import { LibraryPage } from './routes/Library';
+import { NewLessonPage } from './routes/NewLesson';
+import { EditLessonPage, LessonDetailPage } from './routes/LessonPages';
+import { PresentPage } from './present/PresentPage';
+
+function RequireAuth() {
+  const { data: me, isLoading, error } = useMe();
+  const location = useLocation();
+  if (isLoading) return <Spinner />;
+  if (error) return <div className="p-6"><Alert>{error.message}</Alert></div>;
+  if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return <Outlet />;
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="/present/:id" element={<PresentPage />} />
+          <Route element={<AppLayout />}>
+            <Route index element={<LibraryPage />} />
+            <Route path="/new" element={<NewLessonPage />} />
+            <Route path="/lessons/:id" element={<LessonDetailPage />} />
+            <Route path="/lessons/:id/edit" element={<EditLessonPage />} />
+            <Route path="*" element={<p className="py-16 text-center text-muted">Page not found.</p>} />
+          </Route>
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}
