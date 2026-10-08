@@ -22,37 +22,42 @@ export function PlansPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Lesson plans</h1>
-          <p className="mt-1 max-w-2xl text-muted">Put lessons in order for a class — warm-up, vocabulary, game, exit quiz — and present them one after another.</p>
-        </div>
-        <Button
-          size="lg"
-          onClick={() => {
-            setTitle('');
-            create.reset();
-            setCreating(true);
-          }}
-        >
-          <Plus className="size-5" /> New lesson plan
-        </Button>
+      <div>
+        <h1 className="text-2xl font-bold sm:text-3xl">Lesson plans</h1>
+        <p className="mt-1 max-w-2xl text-muted">Put lessons in order for a class — warm-up, vocabulary, game, exit quiz — and present them one after another.</p>
       </div>
 
       {plans.error && <Alert>{plans.error.message}</Alert>}
       {plans.isLoading && <Spinner />}
-      {plans.data?.length === 0 && (
-        <div className="rounded-3xl border-2 border-dashed border-border px-6 py-16 text-center">
-          <ListVideo className="mx-auto size-12 text-brand" />
-          <h2 className="mt-3 text-xl font-bold">No lesson plans yet</h2>
-          <p className="mx-auto mt-2 max-w-md text-muted">Create one, add lessons from your library, then present the whole class session with Next / Previous.</p>
-        </div>
+      {plans.data && (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-5">
+          {/* "New" tile: first slot of the grid, a square about half the size of a plan card. */}
+          <li className="grid min-h-40 items-center justify-items-start">
+            <button
+              type="button"
+              onClick={() => {
+                setTitle('');
+                create.reset();
+                setCreating(true);
+              }}
+              className="flex aspect-square w-1/2 min-w-36 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand/50 bg-brand-soft/60 p-3 text-center font-semibold text-brand-text transition-colors hover:border-brand hover:bg-brand-soft"
+            >
+              <span className="grid size-12 place-items-center rounded-full bg-brand text-white shadow-sm dark:text-[#2a1a24]">
+                <Plus className="size-7" />
+              </span>
+              New lesson plan
+            </button>
+          </li>
+          {plans.data.map((p) => (
+            <PlanCard key={p.id} plan={p} />
+          ))}
+        </ul>
       )}
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-5">
-        {plans.data?.map((p) => (
-          <PlanCard key={p.id} plan={p} />
-        ))}
-      </ul>
+      {plans.data?.length === 0 && (
+        <p className="flex items-center gap-2 text-muted">
+          <ListVideo className="size-5 text-brand" /> No lesson plans yet. Create one, add lessons from your library, then present the whole class with Next / Previous.
+        </p>
+      )}
 
       <Dialog
         open={creating}
