@@ -16,7 +16,8 @@ import lessonRoutes from './lessons/routes.js';
 import libraryRoutes from './lessons/library.js';
 import playlistRoutes from './playlists/routes.js';
 import sharingRoutes, { redactTokens } from './sharing/routes.js';
-import { LEVELS, SKILLS } from './lessons/taxonomy.js';
+import adminRoutes from './admin/routes.js';
+import { schoolLibraryEnabled, taxonomy } from './lib/settings.js';
 import { buildContentServer } from './content/server.js';
 import { HttpError } from './lib/errors.js';
 import { createMailer, type Mailer } from './mail/mailer.js';
@@ -37,7 +38,7 @@ declare module 'fastify' {
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // Endpoints that run before a session (and therefore a CSRF token) exists. They still require a same-origin Origin header.
-const CSRF_EXEMPT = new Set(['/api/auth/login', '/api/auth/register']);
+const CSRF_EXEMPT = new Set(['/api/auth/login', '/api/auth/register', '/api/auth/forgot', '/api/auth/reset']);
 
 export function createContext(cfg: Config, opts: { dbFile?: string; logger?: Ctx['logger']; mailer?: Mailer } = {}): Ctx {
   const db = openDb(opts.dbFile ?? path.join(cfg.dataDir, 'classdeck.db'));
@@ -137,9 +138,8 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
   app.get('/api/config', async () => ({
     contentOrigin: cfg.contentOrigin,
     cdnAllowlist: cfg.cdnAllowlist,
-    levels: LEVELS,
-    skills: SKILLS,
-    schoolLibrary: cfg.schoolLibrary,
+    ...taxonomy(ctx),
+    schoolLibrary: schoolLibraryEnabled(ctx),
     email: ctx.mailer.enabled,
   }));
 
@@ -148,6 +148,7 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
   await app.register(libraryRoutes, ctx);
   await app.register(playlistRoutes, ctx);
   await app.register(sharingRoutes, ctx);
+  await app.register(adminRoutes, ctx);
 
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found.', code: 'not_found' }));
 

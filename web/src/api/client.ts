@@ -40,6 +40,49 @@ export interface User {
   email: string;
   name: string;
   role: 'admin' | 'teacher';
+  avatarUrl: string | null;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: 'admin' | 'teacher';
+  status: 'active' | 'locked';
+  quotaBytes: number;
+  usedBytes: number;
+  lessons: number;
+  createdAt: number;
+  lastLoginAt: number | null;
+  avatarUrl: string | null;
+}
+
+export interface Invite {
+  id: string;
+  email: string | null;
+  role: 'admin' | 'teacher';
+  createdBy: string | null;
+  createdAt: number;
+  expiresAt: number;
+  status: 'pending' | 'used' | 'expired';
+}
+
+export interface AuditEntry {
+  id: number;
+  at: number;
+  action: string;
+  target: string | null;
+  ip: string | null;
+  details: Record<string, unknown> | null;
+  actor_name: string | null;
+  actor_email: string | null;
+}
+
+export interface AdminSettings {
+  registrationMode: 'open' | 'invite';
+  schoolLibrary: boolean;
+  levels: string[];
+  skills: string[];
 }
 
 export interface Lesson {

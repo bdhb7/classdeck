@@ -3,6 +3,7 @@ import type { Ctx } from '../app.js';
 import type { SessionUser } from '../auth/sessions.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { mimeFor, type Manifest } from '../storage/blobs.js';
+import { schoolLibraryEnabled } from '../lib/settings.js';
 
 export type Access = 'view' | 'edit' | 'owner';
 export type DisplayMode = 'responsive' | 'fit' | 'fill';
@@ -50,7 +51,7 @@ export function lessonPermission(ctx: Ctx, user: SessionUser, lesson: Pick<Lesso
     | Permission
     | undefined;
   if (share) return share;
-  if (ctx.cfg.schoolLibrary && lesson.school_shared_at) return 'view';
+  if (lesson.school_shared_at && schoolLibraryEnabled(ctx)) return 'view';
   return null;
 }
 

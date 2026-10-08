@@ -19,6 +19,7 @@ const housekeeping = () => {
     ctx.db.prepare('DELETE FROM lesson_drafts WHERE updated_at < ?').run(Date.now() - 30 * 24 * 3600_000);
     ctx.db.prepare('DELETE FROM notifications WHERE created_at < ?').run(Date.now() - 90 * 24 * 3600_000);
     ctx.db.prepare('DELETE FROM share_links WHERE expires_at IS NOT NULL AND expires_at < ?').run(Date.now());
+    ctx.db.prepare('DELETE FROM auth_tokens WHERE expires_at < ?').run(Date.now() - 30 * 24 * 3600_000);
     const purged = purgeExpiredTrash(ctx);
     if (purged) app.log.info(`Emptied ${purged} lessons from the trash (older than 30 days)`);
     const gc = collectGarbage(ctx);

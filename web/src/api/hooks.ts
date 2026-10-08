@@ -15,6 +15,10 @@ import {
   type PublicView,
   type ShareInfo,
   type Notification,
+  type AdminSettings,
+  type AdminUser,
+  type AuditEntry,
+  type Invite,
   type TrashedLesson,
   type LessonInfo,
   type LessonSource,
@@ -42,7 +46,7 @@ export function useMe() {
 }
 
 export const useAuthStatus = () =>
-  useQuery({ queryKey: ['auth-status'], queryFn: () => api<{ needsSetup: boolean; registrationOpen: boolean }>('GET', '/api/auth/status') });
+  useQuery({ queryKey: ['auth-status'], queryFn: () => api<{ needsSetup: boolean; registrationOpen: boolean; email: boolean }>('GET', '/api/auth/status') });
 
 export function useAuthAction(kind: 'login' | 'register' | 'logout') {
   const qc = useQueryClient();
@@ -333,3 +337,111 @@ export function useMarkNotificationsRead() {
 
 export const usePublicView = (token: string) =>
   useQuery({ queryKey: ['public', token], queryFn: () => api<PublicView>('GET', `/api/public/${token}`), retry: false, staleTime: 60 * 60_000 });
+
+// ---- profile & account recovery ----
+
+export function useProfileActions() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ['me'] });
+  return {
+    rename: useMutation({ mutationFn: (name: string) => api('PUT', '/api/me', { name }), onSuccess: refresh }),
+    password: useMutation({ mutationFn: (b: { current: string; password: string }) => api('POST', '/api/me/password', b) }),
+    avatar: useMutation({
+      mutationFn: (file: File) => {
+        const fd = new FormData();
+        fd.append('file', file);
+        return api('POST', '/api/me/avatar', fd);
+      },
+      onSuccess: refresh,
+    }),
+    removeAvatar: useMutation({ mutationFn: () => api('DELETE', '/api/me/avatar'), onSuccess: refresh }),
+  };
+}
+
+export const useInviteInfo = (token: string) =>
+  useQuery({ queryKey: ['invite', token], queryFn: () => api<{ email: string | null; role: string }>('GET', `/api/auth/invite/${token}`), retry: false });
+
+export const useResetInfo = (token: string) =>
+  useQuery({ queryKey: ['reset', token], queryFn: () => api<{ email: string; name: string }>('GET', `/api/auth/reset/${token}`), retry: false });
+
+export function useAccountRecovery() {
+  const qc = useQueryClient();
+  return {
+    forgot: useMutation({ mutationFn: (email: string) => api<{ ok: true; email: boolean }>('POST', '/api/auth/forgot', { email }) }),
+    reset: useMutation({
+      mutationFn: (b: { token: string; password: string }) => api('POST', '/api/auth/reset', b),
+      onSuccess: () => {
+        qc.clear();
+        return qc.invalidateQueries({ queryKey: ['me'] });
+      },
+    }),
+  };
+}
+
+// ---- admin ----
+
+export const useAdminOverview = () =>
+  useQuery({
+    queryKey: ['admin', 'overview'],
+    queryFn: () =>
+      api<{ users: number; lockedUsers: number; lessons: number; plans: number; storageBytes: number; pendingInvites: number; email: boolean }>('GET', '/api/admin/overview'),
+  });
+export const useAdminUsers = () => useQuery({ queryKey: ['admin', 'users'], queryFn: () => api<{ users: AdminUser[] }>('GET', '/api/admin/users').then((r) => r.users) });
+export const useAdminInvites = () => useQuery({ queryKey: ['admin', 'invites'], queryFn: () => api<{ invites: Invite[] }>('GET', '/api/admin/invites').then((r) => r.invites) });
+export const useAdminSettings = () => useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api<AdminSettings>('GET', '/api/admin/settings') });
+
+export function useAudit(filters: { userId?: string; action?: string }) {
+  return useInfiniteQuery({
+    queryKey: ['admin', 'audit', filters],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => {
+      const p = new URLSearchParams();
+      if (filters.userId) p.set('userId', filters.userId);
+      if (filters.action) p.set('action', filters.action);
+      if (pageParam) p.set('before', String(pageParam));
+      return api<{ entries: AuditEntry[]; next: number | null }>('GET', `/api/admin/audit?${p}`);
+    },
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+}
+
+export function useAdminActions() {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['admin'] });
+    qc.invalidateQueries({ queryKey: ['config'] });
+    qc.invalidateQueries({ queryKey: ['auth-status'] });
+  };
+  return {
+    createUser: useMutation({
+      mutationFn: (b: { email: string; name: string; role: 'admin' | 'teacher'; sendEmail: boolean }) =>
+        api<{ id: string; setPasswordUrl: string; emailed: boolean }>('POST', '/api/admin/users', b),
+      onSuccess: done,
+    }),
+    updateUser: useMutation({
+      mutationFn: (b: { id: string; role?: 'admin' | 'teacher'; status?: 'active' | 'locked'; quotaMb?: number; name?: string }) => {
+        const { id, ...rest } = b;
+        return api('PATCH', `/api/admin/users/${id}`, rest);
+      },
+      onSuccess: done,
+    }),
+    resetLink: useMutation({
+      mutationFn: (b: { id: string; sendEmail: boolean }) => api<{ url: string; emailed: boolean }>('POST', `/api/admin/users/${b.id}/reset-link`, { sendEmail: b.sendEmail }),
+      onSuccess: done,
+    }),
+    invite: useMutation({
+      mutationFn: (b: { email?: string; role: 'admin' | 'teacher'; sendEmail: boolean }) => api<{ url: string; emailed: boolean }>('POST', '/api/admin/invites', b),
+      onSuccess: done,
+    }),
+    revokeInvite: useMutation({ mutationFn: (id: string) => api('DELETE', `/api/admin/invites/${id}`), onSuccess: done }),
+    settings: useMutation({ mutationFn: (b: Partial<Pick<AdminSettings, 'registrationMode' | 'schoolLibrary'>>) => api('PUT', '/api/admin/settings', b), onSuccess: done }),
+    taxonomy: useMutation({
+      mutationFn: (b: { levels: { name: string; from?: string }[]; skills: { name: string; from?: string }[] }) =>
+        api<{ renamed: number; removed: number }>('PUT', '/api/admin/taxonomy', b),
+      onSuccess: () => {
+        done();
+        qc.invalidateQueries({ queryKey: ['lessons'] });
+      },
+    }),
+  };
+}

@@ -31,6 +31,7 @@ export function createSession(db: DB, cfg: Config, reply: FastifyReply, req: Fas
   db.prepare(
     'INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)',
   ).run(sha256(token), userId, crypto.randomBytes(24).toString('base64url'), now, now + SESSION_TTL_MS, req.ip, req.headers['user-agent']?.slice(0, 300) ?? null);
+  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(now, userId);
   reply.setCookie(cookieName(cfg), token, {
     httpOnly: true,
     secure: cfg.secureCookies,
@@ -71,4 +72,9 @@ export function loadSession(db: DB, cfg: Config, req: FastifyRequest): Session |
 export function destroySession(db: DB, cfg: Config, reply: FastifyReply, session: Session | null) {
   if (session) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(session.tokenHash);
   reply.clearCookie(cookieName(cfg), { path: '/', secure: cfg.secureCookies, httpOnly: true, sameSite: 'lax' });
+}
+
+/** Signs a user out everywhere (optionally keeping the current session). */
+export function destroyUserSessions(db: DB, userId: string, keepTokenHash?: string) {
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?').run(userId, keepTokenHash ?? null);
 }

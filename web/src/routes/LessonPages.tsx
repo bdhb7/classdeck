@@ -148,9 +148,18 @@ export function LessonDetailPage() {
             )}
           </div>
           <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-border">
-            {view.data && (
+            {view.data ? (
               <LessonFrame ref={frame} src={view.data.contentUrl} title={l.title} mode={l.displayMode} onMessage={onMessage} className="size-full" />
-            )}
+            ) : view.error ? (
+              <div className="grid size-full place-items-center p-6 text-center text-white">
+                <div className="space-y-3">
+                  <p>The preview couldn’t be loaded: {view.error.message}</p>
+                  <Button variant="secondary" size="sm" onClick={() => view.refetch()}>
+                    Try again
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 

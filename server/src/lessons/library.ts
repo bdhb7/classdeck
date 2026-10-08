@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Ctx } from '../app.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
-import { LEVELS, SKILLS } from './taxonomy.js';
+import { schoolLibraryEnabled } from '../lib/settings.js';
 import type { SessionUser } from '../auth/sessions.js';
 import { assertQuota, duplicateLesson, getLabels, lessonPermission, purgeLesson, requireLessonAccess, type LessonRow } from './service.js';
 import { lessonDto } from './routes.js';
@@ -16,8 +16,8 @@ const listQuery = z.object({
   scope: z.enum(['mine', 'shared', 'school']).default('mine'),
   q: z.string().trim().max(200).optional(),
   folder: z.union([z.literal('none'), z.string().regex(ULID)]).optional(),
-  level: z.enum(LEVELS).optional(),
-  skill: z.enum(SKILLS).optional(),
+  level: z.string().trim().max(60).optional(),
+  skill: z.string().trim().max(60).optional(),
   tag: z.string().trim().max(40).optional(),
   favorite: z.enum(['1', 'true']).optional(),
   sort: z.enum(['updated', 'created', 'title', 'relevance']).optional(),
@@ -97,13 +97,13 @@ export default async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
       // Favorites span everything I can see: my lessons, ones shared with me, and the school library.
       where.push(
         `(l.owner_id = @uid OR EXISTS (SELECT 1 FROM lesson_shares s WHERE s.lesson_id = l.id AND s.user_id = @uid)${
-          ctx.cfg.schoolLibrary ? ' OR l.school_shared_at IS NOT NULL' : ''
+          schoolLibraryEnabled(ctx) ? ' OR l.school_shared_at IS NOT NULL' : ''
         })`,
       );
     } else if (q.scope === 'mine') where.push('l.owner_id = @uid');
     else if (q.scope === 'shared') where.push('l.owner_id <> @uid AND EXISTS (SELECT 1 FROM lesson_shares s WHERE s.lesson_id = l.id AND s.user_id = @uid)');
     else {
-      if (!ctx.cfg.schoolLibrary) throw notFound('The school library is turned off.');
+      if (!schoolLibraryEnabled(ctx)) throw notFound('The school library is turned off.');
       // Only lessons whose owner is still active.
       where.push("l.school_shared_at IS NOT NULL AND EXISTS (SELECT 1 FROM users o WHERE o.id = l.owner_id AND o.status = 'active')");
     }

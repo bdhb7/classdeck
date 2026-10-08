@@ -163,7 +163,17 @@ On the **SSL** tab of each: request a Let's Encrypt certificate, enable *Force S
   then use forward host `classdeck`; or
 - keep `ports:` but bind to the Docker bridge IP (e.g. `"172.17.0.1:3000:3000"`) and use that IP as the forward host.
 
-## 3. Checks after deploying
+## 3. First steps as administrator
+
+1. Sign up first — that account is the administrator. Open the account menu (your initials, top right) → **Administration**.
+2. **Settings → Who can create an account?** Leave "Anyone with the address" while your teachers join, then switch to **Invited people only**.
+3. **Invitations**: create a link (optionally for one email address) and send it, or **People → Add a teacher**. Without SMTP, copy the links and send them via Zalo/Teams/email yourself.
+4. **Settings → Levels / classes and skills**: adapt the labels to your school. Renaming a label relabels every lesson that has it.
+5. **People**: adjust storage limits if needed (default 1 GB each).
+
+If an administrator forgets their password and email isn't set up, another administrator can create a password link for them (People → ⋯ → Password link).
+
+## 4. Checks after deploying
 
 - `https://classdeck.school.edu` loads; sign up the admin account.
 - Open a sample lesson → **Present**: it goes full screen and arrow keys work.

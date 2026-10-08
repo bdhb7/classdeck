@@ -10,6 +10,7 @@ import { simpleEmail } from '../mail/mailer.js';
 import { viewInfo } from '../lessons/routes.js';
 import { canAccessLesson, requireLessonAccess, type LessonRow } from '../lessons/service.js';
 import { requirePlaylist } from '../playlists/routes.js';
+import { schoolLibraryEnabled } from '../lib/settings.js';
 
 const ULID = z.string().regex(/^[0-9A-Z]{26}$/);
 const idParams = z.object({ id: ULID });
@@ -25,7 +26,8 @@ function user(req: FastifyRequest) {
 export const publicLinkUrl = (ctx: Ctx, token: string) => `${ctx.cfg.appOrigin}/s/${token}`;
 
 /** Hides public-link tokens in request logs (they are passwords for whoever holds the link). */
-export const redactTokens = (url: string) => url.replace(/\/(s|api\/public)\/[A-Za-z0-9_-]{20,}/g, '/$1/[token]');
+export const redactTokens = (url: string) =>
+  url.replace(/\/(s|api\/public|join|reset|api\/auth\/invite|api\/auth\/reset)\/[A-Za-z0-9_-]{20,}/g, '/$1/[token]');
 
 interface LinkRow {
   token: string;
@@ -80,7 +82,7 @@ export default async function sharingRoutes(app: FastifyInstance, ctx: Ctx) {
     return {
       people,
       link: linkDto(ctx, link),
-      schoolLibrary: cfg.schoolLibrary,
+      schoolLibrary: schoolLibraryEnabled(ctx),
       schoolShared: Boolean(lesson.school_shared_at),
     };
   });
@@ -149,7 +151,7 @@ export default async function sharingRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = idParams.parse(req.params);
     const { published } = z.object({ published: z.boolean() }).parse(req.body);
     requireLessonAccess(ctx, u, id, 'owner');
-    if (!cfg.schoolLibrary) throw new HttpError(403, 'The school library is turned off.', 'school_library_off');
+    if (!schoolLibraryEnabled(ctx)) throw new HttpError(403, 'The school library is turned off.', 'school_library_off');
     db.prepare('UPDATE lessons SET school_shared_at = ? WHERE id = ?').run(published ? Date.now() : null, id);
     audit(db, { actorId: u.id, action: published ? 'school.publish' : 'school.unpublish', target: id, ip: req.ip });
     return { ok: true };

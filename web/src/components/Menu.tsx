@@ -14,6 +14,7 @@ export function Menu({
   items,
   align = 'right',
   subtle,
+  triggerClassName,
 }: {
   trigger: ReactNode;
   label: string;
@@ -21,6 +22,8 @@ export function Menu({
   align?: 'left' | 'right';
   /** Borderless trigger that only shows on hover/focus of the parent `.group` (for dense lists). */
   subtle?: boolean;
+  /** Replaces the trigger button's styling entirely. */
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -62,7 +65,9 @@ export function Menu({
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}
         className={
-          subtle
+          triggerClassName
+            ? triggerClassName
+            : subtle
             ? `grid size-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:opacity-100 group-hover:opacity-100 ${open ? 'opacity-100' : 'opacity-100 lg:opacity-0'}`
             : 'grid size-10 place-items-center rounded-xl border border-border text-muted hover:bg-surface-2 hover:text-text'
         }

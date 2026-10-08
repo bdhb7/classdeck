@@ -75,7 +75,7 @@ describe('search, filters, sorting, paging', () => {
     await c.req('PUT', `/api/lessons/${a}/favorite`, { favorite: true });
     expect(await titles(c, '?favorite=1')).toEqual(['B lesson']);
     expect(await titles(c, '?sort=title')).toEqual(['A lesson', 'B lesson', 'C lesson']);
-    expect((await c.req('GET', '/api/lessons?level=Nope')).statusCode).toBe(400);
+    expect(await titles(c, '?level=Nope')).toEqual([]); // unknown level: nothing matches
   });
 
   it('pages results', async () => {

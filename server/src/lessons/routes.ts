@@ -5,7 +5,8 @@ import { audit } from '../lib/audit.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { issueContentToken } from '../content/token.js';
 import { readLessonZip } from '../storage/zip.js';
-import { LEVELS, MAX_TAG_LENGTH, MAX_TAGS, SKILLS } from './taxonomy.js';
+import { MAX_TAG_LENGTH, MAX_TAGS } from './taxonomy.js';
+import { taxonomy } from '../lib/settings.js';
 import { requireFolder, withLabels } from './library.js';
 import type { Manifest } from '../storage/blobs.js';
 import {
@@ -63,8 +64,9 @@ const updateBody = z.object({
   description: z.string().max(5000).optional(),
   displayMode: displayMode.optional(),
   html: z.string().min(1).optional(),
-  levels: z.array(z.enum(LEVELS)).max(LEVELS.length).optional(),
-  skills: z.array(z.enum(SKILLS)).max(SKILLS.length).optional(),
+  // Checked against the admin-defined lists in the handler.
+  levels: z.array(z.string()).max(100).optional(),
+  skills: z.array(z.string()).max(100).optional(),
   tags: tagList.optional(),
   folderId: z.string().regex(ULID).nullable().optional(),
 });
@@ -237,6 +239,11 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = idParams.parse(req.params);
     const body = updateBody.parse(req.body);
     const lesson = requireLessonAccess(ctx, u, id, 'edit');
+    const tax = taxonomy(ctx);
+    const unknownLevel = body.levels?.find((l) => !tax.levels.includes(l));
+    if (unknownLevel) throw badRequest(`Unknown level “${unknownLevel}”.`, 'invalid');
+    const unknownSkill = body.skills?.find((x) => !tax.skills.includes(x));
+    if (unknownSkill) throw badRequest(`Unknown skill “${unknownSkill}”.`, 'invalid');
     if (body.folderId) requireFolder(ctx, lesson.owner_id === u.id ? u.id : '', body.folderId);
     db.transaction(() => {
       db.prepare('UPDATE lessons SET title = ?, description = ?, display_mode = ?, folder_id = ?, updated_at = ? WHERE id = ?').run(

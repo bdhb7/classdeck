@@ -67,7 +67,7 @@ export function NotesPage() {
     <div className="flex min-h-dvh flex-col bg-bg">
       <header className="flex flex-wrap items-center gap-4 border-b border-border bg-surface px-5 py-3">
         <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{data.data?.title}</h1>
-        <span className={`rounded-full px-3 py-1 text-sm font-semibold ${connected ? 'bg-ok/15 text-ok' : 'bg-warn-soft text-warn-text'}`}>
+        <span className={`rounded-full px-3 py-1 text-sm font-semibold ${connected ? 'bg-ok/10 text-ok' : 'bg-warn-soft text-warn-text'}`}>
           {connected ? 'Following the presentation' : 'Presentation not open'}
         </span>
         <span className="flex items-center gap-1.5 font-semibold tabular-nums" title="Time since the presentation started">

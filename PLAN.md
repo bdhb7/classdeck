@@ -1,6 +1,6 @@
 # ClassDeck — Kế hoạch & tiến độ
 
-Cập nhật: 2026-10-08 (xong M5)
+Cập nhật: 2026-10-08 (xong MVP — M1 đến M6)
 
 ## Quyết định đã chốt
 - Triển khai: Linux VM + domain + HTTPS sau reverse proxy (Caddy/Nginx/NPM).
@@ -82,10 +82,24 @@ Cập nhật: 2026-10-08 (xong M5)
 - [x] Bài được chia sẻ dùng được trong lesson plan của người nhận; bị thu hồi → hiện "no longer available", bỏ qua khi chiếu
 - [x] Test: 80 test API (+ ma trận quyền owner/edit/view/none, link hết hạn/thu hồi/tạo lại/chủ bị khóa/bài trong thùng rác, thư viện chung bật/tắt, email & escape, favorites, log không lộ token) + 11 E2E
 
-### ⏭ M6 — Admin, hồ sơ, vận hành
-- [ ] Admin: chế độ đăng ký (open/invite/closed), link mời + email, tạo tài khoản, khóa/mở, reset mật khẩu, quota, xem audit log
-- [ ] Hồ sơ: tên, đổi mật khẩu, avatar; quên mật khẩu qua email
-- [ ] Rà soát accessibility; E2E luồng đầy đủ dán → lưu → chiếu → chia sẻ → người khác mở
+### ✅ M6 — Quản trị, hồ sơ, vận hành
+- [x] **Administration** (`/admin`, chỉ admin): Overview (số giáo viên, bài, plan, dung lượng đĩa) · People · Invitations · Settings · Activity
+- [x] Chế độ đăng ký: *Anyone with the address* / *Invited people only* (lưu trong DB; biến môi trường chỉ là giá trị ban đầu)
+- [x] Link mời: dùng 1 lần, 7 ngày, có thể khóa theo email, chọn vai trò; gửi email hoặc copy; huỷ được. Giữ chỗ link mời nguyên tử (không dùng 2 lần được dù bấm đồng thời)
+- [x] Tạo tài khoản thủ công + link đặt mật khẩu; admin **không bao giờ thấy mật khẩu**
+- [x] Khóa/mở khóa (đăng xuất ngay mọi thiết bị, link công khai của người đó ngừng), đổi vai trò, quota; không thể tự khóa/tự hạ quyền, luôn còn ≥1 admin
+- [x] Link đặt lại mật khẩu do admin tạo (3 ngày; link mới vô hiệu link cũ)
+- [x] Thư viện chung bật/tắt trên giao diện
+- [x] Sửa danh sách cấp độ/lớp & kỹ năng: thêm, đổi tên (bài đang gắn nhãn đổi theo), sắp xếp, xoá (gỡ khỏi bài)
+- [x] Nhật ký hoạt động: lọc theo người & loại, xem dần; đăng nhập sai được tô đỏ
+- [x] Hồ sơ: tên, ảnh đại diện (PNG/JPEG/WebP ≤1 MB), đổi mật khẩu (đăng xuất thiết bị khác)
+- [x] Quên mật khẩu qua email (link 1 giờ, trả lời giống nhau dù email có tồn tại hay không)
+- [x] Token mời/đặt mật khẩu chỉ lưu dạng hash; che trong log
+- [x] Accessibility: quét **axe** tự động (sáng & tối) trên thư viện, soạn bài, chi tiết, plan, hồ sơ, thùng rác, đăng nhập/đăng ký/quên mật khẩu và 5 tab quản trị — 0 lỗi mức serious/critical. Sửa: nhãn ô nhập không còn dính chữ gợi ý (aria-describedby), tương phản màu đỏ/xanh/placeholder
+- [x] Lệnh `test-email` kiểm tra SMTP; tài liệu "First steps as administrator"
+- [x] Test: 95 test API + 15 E2E (thêm quản trị, hồ sơ, accessibility)
+
+**Chưa kiểm chứng trên máy dev:** `scripts/restore.sh` và healthcheck Docker (máy dev chưa cài Docker; image đã build & chạy được trên server test của bạn).
 
 ## Mở rộng sau MVP (thứ tự đề xuất)
 1. Trang **Prompt mẫu** cho giáo viên vibe-code (rẻ, giảm bài lỗi ngay từ đầu)
@@ -99,7 +113,7 @@ Cập nhật: 2026-10-08 (xong M5)
 - `localStorage` trong bài là bộ nhớ tạm (mất khi tải lại trang), vì iframe sandbox không có storage thật. Đổi lại các bài không đọc được dữ liệu của nhau.
 - `connect-src` của bài mặc định chỉ cho các CDN trong allowlist; bài gọi API ngoài (từ điển, TTS…) cần admin thêm host vào `CONTENT_CONNECT_ALLOWLIST`.
 - Ảnh bìa tự động là ảnh chụp lúc mở trang chi tiết bài (sau khi lưu). Bài cần bấm mới hiện nội dung thì ảnh chụp là màn hình đầu tiên; muốn đẹp hơn thì upload ảnh.
-- Chia sẻ theo email chỉ với người **đã có tài khoản**; mời người mới (gửi link mời qua email) thuộc M6. Hệ quả nhỏ: giáo viên có thể biết một email đã có tài khoản hay chưa — chấp nhận được trong một trường.
+- Chia sẻ theo email chỉ với người **đã có tài khoản**; người mới thì admin gửi link mời (Administration → Invitations). Hệ quả nhỏ: giáo viên có thể biết một email đã có tài khoản hay chưa — chấp nhận được trong một trường.
 - Link công khai lưu token dạng rõ trong DB để giáo viên copy lại được; ai đọc được file DB thì cũng đã đọc được toàn bộ bài giảng.
 - Cửa sổ ghi chú chỉ hữu ích khi TV là màn hình *mở rộng* (Windows: Win+P → Extend). Nếu laptop *nhân bản* màn hình lên TV thì học sinh cũng thấy cửa sổ ghi chú.
 - Danh sách cấp độ/kỹ năng hiện nằm trong `server/src/lessons/taxonomy.ts`; M6 sẽ cho admin sửa trên giao diện.

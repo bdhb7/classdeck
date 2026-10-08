@@ -49,7 +49,7 @@ export function HistoryPage() {
                 >
                   <span className="flex items-center gap-2 font-semibold">
                     Version {v.n}
-                    {v.isCurrent && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-xs font-bold text-ok">Current</span>}
+                    {v.isCurrent && <span className="rounded-full bg-ok/10 px-2 py-0.5 text-xs font-bold text-ok">Current</span>}
                   </span>
                   <span className="mt-0.5 block text-sm text-muted">
                     {timeAgo(v.createdAt)}

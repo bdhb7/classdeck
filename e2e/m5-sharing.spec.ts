@@ -1,9 +1,20 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+// Extra browser contexts (second teacher, guest…) are closed after each test so memory doesn't pile up.
+const opened: BrowserContext[] = [];
+async function newContextPage(browser: Browser) {
+  const ctx = await browser.newContext();
+  opened.push(ctx);
+  return ctx.newPage();
+}
+test.afterEach(async () => {
+  for (const c of opened.splice(0)) await c.close();
+});
+
 
 let n = 0;
 async function teacher(browser: Browser, name: string) {
-  const ctx = await browser.newContext();
-  const page = await ctx.newPage();
+  const page = await newContextPage(browser);
   const email = `m5-${Date.now()}-${n++}@school.test`;
   await page.goto('/register');
   await page.getByLabel('Your name').fill(name);
@@ -50,7 +61,7 @@ test('public link: a guest presents without an account; turning it off stops it'
   const url = await lan.page.getByLabel('Public link').inputValue();
   expect(url).toMatch(/\/s\/[A-Za-z0-9_-]{43}$/);
 
-  const guest = await (await browser.newContext()).newPage();
+  const guest = await newContextPage(browser);
   await guest.goto(url);
   await expect(guest.getByRole('heading', { name: 'Sample: Word Matching Game' })).toBeVisible();
   await guest.getByRole('button', { name: 'Start' }).click();

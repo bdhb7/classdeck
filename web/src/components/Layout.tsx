@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { LibraryBig, ListVideo, LogOut, Moon, Plus, Sun } from 'lucide-react';
+import { LibraryBig, ListVideo, LogOut, Moon, Plus, ShieldCheck, Sun, UserRound } from 'lucide-react';
 import { useAuthAction, useMe } from '../api/hooks';
 import { ButtonLink } from './ui';
 import { NotificationBell } from './NotificationBell';
+import { Avatar } from './Avatar';
+import { Menu } from './Menu';
 
 export function Logo() {
   return (
@@ -65,18 +67,18 @@ export function AppLayout() {
             </ButtonLink>
             <NotificationBell />
             <ThemeToggle />
-            <span className="hidden max-w-40 truncate px-2 text-sm text-muted md:block" title={me?.email}>
-              {me?.name}
-            </span>
-            <button
-              type="button"
-              onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
-              className="grid size-10 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-text"
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut className="size-5" />
-            </button>
+            {me && (
+              <Menu
+                label={`Account menu for ${me.name}`}
+                triggerClassName="grid size-10 place-items-center rounded-full hover:ring-3 hover:ring-brand/25"
+                trigger={<Avatar id={me.id} name={me.name} url={me.avatarUrl} size={32} />}
+                items={[
+                  { label: 'Your profile', icon: <UserRound className="size-4" />, onSelect: () => navigate('/profile') },
+                  ...(me.role === 'admin' ? [{ label: 'Administration', icon: <ShieldCheck className="size-4" />, onSelect: () => navigate('/admin') }] : []),
+                  { label: 'Sign out', icon: <LogOut className="size-4" />, onSelect: () => logout.mutate(undefined, { onSuccess: () => navigate('/login') }) },
+                ]}
+              />
+            )}
           </div>
         </div>
       </header>
