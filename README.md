@@ -52,7 +52,7 @@ mkdir -p data && sudo chown 1000:1000 data   # the container runs as uid 1000
 docker compose up -d --build
 ```
 
-Then put a reverse proxy with HTTPS in front of ports 3000 (app) and 3001 (content). **Step-by-step for Caddy, Nginx and Nginx Proxy Manager: [docs/DEPLOY.md](docs/DEPLOY.md).**
+Then put a reverse proxy with HTTPS in front of ports 3000 (app) and 3001 (content) — or set `COMPOSE_PROFILES=caddy` in `.env` to run the bundled Caddy on ports 80/443 with automatic certificates (works with free `sslip.io` names for testing). **Step-by-step for Caddy, Nginx and Nginx Proxy Manager: [docs/DEPLOY.md](docs/DEPLOY.md).**
 
 Update to a new version: `git pull && docker compose up -d --build` (database migrations run automatically on start).
 

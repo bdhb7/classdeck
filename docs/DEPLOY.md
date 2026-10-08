@@ -46,6 +46,28 @@ The second hostname is what keeps lesson JavaScript away from teachers' sessions
 
 6. Visit `APP_URL` and **create the administrator account immediately** — the first account to sign up becomes admin.
 
+## 2-quick. Bundled Caddy (one command, ports 80/443)
+
+`docker-compose.yml` includes an optional Caddy service. It listens on 80/443, gets Let's Encrypt certificates for `APP_URL` and `CONTENT_URL`, and forwards to the app container over the internal Docker network. Use it when nothing else on the host uses ports 80/443.
+
+No domain yet? [sslip.io](https://sslip.io) names resolve to the IP written inside them, so they work for testing straight away. For a server with public IP `203.0.113.10`:
+
+```ini
+# .env
+APP_URL=https://classdeck.203-0-113-10.sslip.io
+CONTENT_URL=https://content.203-0-113-10.sslip.io
+COMPOSE_PROFILES=caddy
+TRUST_PROXY=true
+# BIND_ADDR stays unset (127.0.0.1): only Caddy talks to the app
+```
+
+```bash
+docker compose up -d --build
+docker compose logs -f caddy      # look for "certificate obtained successfully" for both names
+```
+
+Firewall: allow TCP 80 and 443 (and UDP 443 for HTTP/3) from the Internet — Let's Encrypt must reach port 80/443 to issue certificates. Later, switch to a real domain by changing the two URLs; Caddy fetches new certificates on restart.
+
 ## 2a. Caddy (simplest — automatic HTTPS)
 
 `/etc/caddy/Caddyfile`:
@@ -184,5 +206,6 @@ Delete the rule when you're done: `gcloud compute firewall-rules delete classdec
 | "This lesson link has expired" | the presenter page was open for over 6 hours; reload it |
 | Container exits with "SESSION_SECRET … required" | secrets missing from `.env` |
 | Permission denied on `/data` | `sudo chown -R 1000:1000 data` |
+| Caddy log: `challenge failed` / no certificate | Ports 80/443 not reachable from the Internet (cloud firewall), another service already uses them, or the DNS name doesn't point to this server |
 | `failed to bind host port <public-ip>:3000 … cannot assign requested address` | The public IP was put in `ports`. Use `BIND_ADDR=0.0.0.0` (or keep 127.0.0.1 behind a proxy) |
 | Works on the server (`curl 127.0.0.1:3000`) but not from outside | Cloud firewall / `ufw` doesn't allow 3000–3001, or `BIND_ADDR` is still 127.0.0.1 |
