@@ -48,7 +48,7 @@ export function PlansPage() {
           <p className="mx-auto mt-2 max-w-md text-muted">Create one, add lessons from your library, then present the whole class session with Next / Previous.</p>
         </div>
       )}
-      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-5">
         {plans.data?.map((p) => (
           <PlanCard key={p.id} plan={p} />
         ))}

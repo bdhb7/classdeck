@@ -147,7 +147,11 @@ export function LessonDetailPage() {
               <span className="text-sm font-semibold">{DISPLAY_MODES.find((m) => m.value === l.displayMode)?.label}</span>
             )}
           </div>
-          <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-border">
+          <div
+            className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-border"
+            // Keep the whole 16:9 preview on screen on wide monitors: limit its width by the available height.
+            style={{ maxWidth: 'max(28rem, calc((100dvh - 24rem) * 16 / 9))' }}
+          >
             {view.data ? (
               <LessonFrame ref={frame} src={view.data.contentUrl} title={l.title} mode={l.displayMode} onMessage={onMessage} className="size-full" />
             ) : view.error ? (

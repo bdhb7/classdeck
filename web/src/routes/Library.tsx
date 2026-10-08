@@ -187,7 +187,8 @@ export function LibraryPage() {
           </div>
         )}
 
-        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {/* As many ~17rem cards per row as the (now full-width) page allows. */}
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-5">
           {list.map((l) => (
             <LessonCard key={l.id} lesson={l} />
           ))}
@@ -305,13 +306,15 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
   const select = 'h-11 rounded-xl border border-border bg-surface px-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
   const active = Boolean(filters.q || filters.level || filters.skill || filters.tag);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="relative min-w-56 flex-1">
+    // Search on the left (next to the sidebar); filters and sorting grouped on the right.
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <label className="relative w-full sm:w-96 xl:w-[28rem]">
         <span className="sr-only">Search lessons</span>
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted" />
         <Input type="search" placeholder="Search title, description, tags…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-11" />
       </label>
-      <ListFilter className="ml-1 size-5 text-muted max-sm:hidden" aria-hidden />
+      <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
+      <ListFilter className="size-5 text-muted max-sm:hidden" aria-hidden />
       <select aria-label="Filter by level" className={select} value={filters.level ?? ''} onChange={(e) => setParam('level', e.target.value || undefined)}>
         <option value="">All levels</option>
         {cfg?.levels.map((l) => (
@@ -357,6 +360,7 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
           <X className="size-4" /> Clear
         </Button>
       )}
+      </div>
     </div>
   );
 }

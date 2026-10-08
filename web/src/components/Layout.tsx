@@ -51,7 +51,8 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4">
+        {/* Full width: brand and navigation hug the left edge, actions the right edge. */}
+        <div className="flex h-16 w-full items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Logo />
           <nav className="ml-1 flex items-center gap-1 sm:ml-2" aria-label="Main">
             <NavLink to="/" end className={navCls} aria-label="My Library">
@@ -82,7 +83,8 @@ export function AppLayout() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+      {/* Pages that read best as a narrow column (profile, trash, plan editor) centre themselves. */}
+      <main className="w-full px-4 py-6 sm:px-6 sm:py-8">
         <Outlet />
       </main>
     </div>
