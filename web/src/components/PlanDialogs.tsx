@@ -79,7 +79,7 @@ export function AddLessonsDialog({
                     n >= 0 ? 'border-brand bg-brand-soft' : 'border-border hover:bg-surface-2'
                   }`}
                 >
-                  <span className={`grid size-7 shrink-0 place-items-center rounded-lg border-2 text-sm font-bold ${n >= 0 ? 'border-brand bg-brand text-white dark:text-[#0e1120]' : 'border-border'}`}>
+                  <span className={`grid size-7 shrink-0 place-items-center rounded-lg border-2 text-sm font-bold ${n >= 0 ? 'border-brand bg-brand text-white dark:text-[#2a1a24]' : 'border-border'}`}>
                     {n >= 0 ? n + 1 : ''}
                   </span>
                   <span className="aspect-video w-20 shrink-0 overflow-hidden rounded-md">

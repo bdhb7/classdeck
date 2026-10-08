@@ -6,16 +6,17 @@
 /* Semantic color tokens; components use these instead of raw palette colors so dark mode is one switch. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-bg: #f6f7fb;
+  /* Light pink theme. Brand is a deep pink so white text on buttons keeps WCAG AA contrast. */
+  --color-bg: #fdf3f7;
   --color-surface: #ffffff;
-  --color-surface-2: #f1f3f9;
-  --color-border: #e3e6ef;
-  --color-text: #161a2b;
-  --color-muted: #5b6178;
-  --color-brand: #4f46e5;
-  --color-brand-hover: #4338ca;
-  --color-brand-soft: #eef0ff;
-  --color-brand-text: #3730a3;
+  --color-surface-2: #fcebf2;
+  --color-border: #f3d4e1;
+  --color-text: #2a1a24;
+  --color-muted: #6c5161;
+  --color-brand: #be185d;
+  --color-brand-hover: #9d174d;
+  --color-brand-soft: #fde4ef;
+  --color-brand-text: #9d174d;
   --color-danger: #b91c1c;
   --color-danger-soft: #fef2f2;
   --color-ok: #047857;
@@ -25,16 +26,16 @@
 
 @layer base {
   .dark {
-    --color-bg: #0e1120;
-    --color-surface: #171b2e;
-    --color-surface-2: #1f2440;
-    --color-border: #2c3253;
-    --color-text: #eceef8;
-    --color-muted: #a2a8c3;
-    --color-brand: #7c83ff;
-    --color-brand-hover: #969cff;
-    --color-brand-soft: #262b52;
-    --color-brand-text: #c9ccff;
+    --color-bg: #160f14;
+    --color-surface: #211720;
+    --color-surface-2: #2c1f2a;
+    --color-border: #43303e;
+    --color-text: #f6eef3;
+    --color-muted: #c4abba;
+    --color-brand: #f9a8d4;
+    --color-brand-hover: #fbcfe8;
+    --color-brand-soft: #3d1f33;
+    --color-brand-text: #fbcfe8;
     --color-danger: #f87171;
     --color-danger-soft: #3a1720;
     --color-ok: #34d399;

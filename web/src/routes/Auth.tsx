@@ -4,6 +4,48 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { useAccountRecovery, useAuthAction, useAuthStatus, useInviteInfo, useMe, useResetInfo } from '../api/hooks';
 import { Logo, ThemeToggle } from '../components/Layout';
 import { Alert, Button, Field, Input } from '../components/ui';
+import { ClipboardPaste, Heart, MonitorPlay, Share2 } from 'lucide-react';
+
+const FEATURES = [
+  { icon: ClipboardPaste, title: 'Paste your lesson', text: 'Copy the HTML from ChatGPT or Claude and save it in one click.' },
+  { icon: MonitorPlay, title: 'Present on the TV', text: 'Full screen, keyboard and clicker friendly, screen stays awake.' },
+  { icon: Share2, title: 'Share with your team', text: 'Send lessons to colleagues or open them with a simple link.' },
+];
+
+/** A tiny "lesson on a TV" drawn with CSS, so the welcome panel needs no image files. */
+function MiniSlide() {
+  return (
+    <div aria-hidden className="relative mx-auto w-full max-w-[17rem]">
+      <div className="rounded-2xl bg-white/95 p-2 shadow-2xl shadow-pink-900/30 ring-1 ring-white/60">
+        <div className="aspect-video overflow-hidden rounded-xl bg-gradient-to-br from-amber-100 via-pink-100 to-rose-200 p-4">
+          <div className="flex h-full flex-col items-center justify-center gap-2">
+            <span className="text-4xl leading-none">🦒</span>
+            <span className="text-lg font-bold text-rose-900">giraffe</span>
+            <span className="h-1.5 w-24 rounded-full bg-rose-300/70" />
+            <div className="mt-1 flex gap-1.5">
+              <span className="h-2 w-6 rounded-full bg-rose-700/80" />
+              <span className="h-2 w-2 rounded-full bg-rose-700/30" />
+              <span className="h-2 w-2 rounded-full bg-rose-700/30" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="mx-auto h-3 w-24 rounded-b-lg bg-white/70" />
+      <div className="mx-auto h-1.5 w-36 rounded-full bg-white/50" />
+    </div>
+  );
+}
+
+function AuthFooter() {
+  return (
+    <footer className="px-4 pt-4 pb-5 text-center text-sm text-muted">
+      <p>© {new Date().getFullYear()} ClassDeck. All rights reserved.</p>
+      <p className="mt-1 inline-flex items-center gap-1.5">
+        From Hien with <Heart className="size-4 fill-brand text-brand" aria-label="love" />
+      </p>
+    </footer>
+  );
+}
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
@@ -12,13 +54,44 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <Logo />
         <ThemeToggle />
       </div>
-      <div className="flex flex-1 items-start justify-center px-4 pt-[6vh] pb-12">
-        <div className="w-full max-w-md rounded-3xl border border-border bg-surface p-6 shadow-sm sm:p-8">
-          <h1 className="text-2xl font-bold">{title}</h1>
-          {subtitle && <p className="mt-1.5 text-muted">{subtitle}</p>}
-          <div className="mt-6">{children}</div>
+      <main className="flex flex-1 items-center justify-center px-4 py-2">
+        <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-surface shadow-sm lg:grid-cols-[1.1fr_1fr]">
+          {/* Welcome panel: only on wide screens, so phones go straight to the form. */}
+          <section
+            aria-label="About ClassDeck"
+            className="hidden flex-col justify-between gap-6 bg-gradient-to-br from-pink-200 via-pink-100 to-rose-100 p-8 text-rose-950 lg:flex dark:from-[#4a1d3a] dark:via-[#3a1830] dark:to-[#2a1424] dark:text-pink-50"
+          >
+            <div>
+              <h2 className="text-[1.7rem] leading-tight font-bold">Your lessons, ready for the big screen.</h2>
+              <p className="mt-2 text-rose-900/80 dark:text-pink-100/80">One place to keep, present and share the interactive lessons you make.</p>
+            </div>
+            <MiniSlide />
+            <ul className="space-y-3">
+              {FEATURES.map(({ icon: Icon, title: t, text }) => (
+                <li key={t} className="flex gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/70 text-brand shadow-sm dark:bg-white/10 dark:text-pink-200">
+                    <Icon className="size-5" />
+                  </span>
+                  <span>
+                    <span className="block font-semibold">{t}</span>
+                    <span className="block text-sm text-rose-900/80 dark:text-pink-100/75">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <div className="p-6 sm:p-10">
+            {/* On phones the welcome panel is hidden; a single line keeps the page from feeling empty. */}
+            <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-brand-text lg:hidden">
+              <MonitorPlay className="size-4.5" /> Your lessons, ready for the big screen.
+            </p>
+            <h1 className="text-2xl font-bold">{title}</h1>
+            {subtitle && <p className="mt-1.5 text-muted">{subtitle}</p>}
+            <div className="mt-6">{children}</div>
+          </div>
         </div>
-      </div>
+      </main>
+      <AuthFooter />
     </div>
   );
 }

@@ -126,7 +126,7 @@ function PlanCard({ plan }: { plan: PlaylistSummary }) {
             type="button"
             disabled={!plan.itemCount}
             onClick={() => startPresenting(navigate, `/present/plan/${plan.id}`)}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:text-[#0e1120]"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:text-[#2a1a24]"
           >
             <MonitorPlay className="size-5" /> Present
           </button>

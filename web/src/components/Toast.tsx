@@ -22,7 +22,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4" role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className="pointer-events-auto flex items-center gap-4 rounded-2xl bg-[#161a2b] px-5 py-3 text-[15px] font-medium text-white shadow-2xl dark:bg-[#eceef8] dark:text-[#161a2b]">
+          <div key={t.id} className="pointer-events-auto flex items-center gap-4 rounded-2xl bg-[#2a1a24] px-5 py-3 text-[15px] font-medium text-white shadow-2xl dark:bg-[#f6eef3] dark:text-[#2a1a24]">
             {t.text}
             {t.action && (
               <button
@@ -31,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   t.action!.run();
                   setToasts((all) => all.filter((x) => x.id !== t.id));
                 }}
-                className="font-bold text-[#a5abff] hover:underline dark:text-brand"
+                className="font-bold text-[#f9a8d4] hover:underline dark:text-brand"
               >
                 {t.action.label}
               </button>

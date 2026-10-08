@@ -35,7 +35,7 @@ export function PublicPage() {
     setPresenting(true);
   };
   return (
-    <div className="grid min-h-dvh place-items-center bg-[#0e1120] p-6 text-center text-white">
+    <div className="grid min-h-dvh place-items-center bg-[#1c1119] p-6 text-center text-white">
       <div className="max-w-xl space-y-6">
         <p className="flex items-center justify-center gap-2 text-sm font-semibold text-white/60">
           <img src="/favicon.svg" alt="" className="size-6" /> ClassDeck

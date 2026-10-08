@@ -443,7 +443,7 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
           <button
             type="button"
             onClick={() => startPresenting(navigate, `/present/${lesson.id}`)}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-hover dark:text-[#0e1120]"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-hover dark:text-[#2a1a24]"
           >
             <MonitorPlay className="size-5" /> Present
           </button>

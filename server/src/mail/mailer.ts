@@ -43,11 +43,11 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** A plain, readable email with one call-to-action button. All values are escaped. */
 export function simpleEmail(opts: { to: string; subject: string; lines: string[]; buttonText: string; buttonUrl: string }): Mail {
   const text = [...opts.lines, '', `${opts.buttonText}: ${opts.buttonUrl}`, '', '— ClassDeck'].join('\n');
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f7fb;font-family:Segoe UI,Arial,sans-serif;color:#161a2b">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:28px;border:1px solid #e3e6ef">
-<p style="margin:0 0 20px;font-weight:700;font-size:18px;color:#4f46e5">ClassDeck</p>
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#fdf3f7;font-family:Segoe UI,Arial,sans-serif;color:#2a1a24">
+<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:28px;border:1px solid #f3d4e1">
+<p style="margin:0 0 20px;font-weight:700;font-size:18px;color:#be185d">ClassDeck</p>
 ${opts.lines.map((l) => `<p style="margin:0 0 12px;font-size:16px;line-height:1.5">${esc(l)}</p>`).join('\n')}
-<p style="margin:24px 0 0"><a href="${esc(opts.buttonUrl)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${esc(opts.buttonText)}</a></p>
+<p style="margin:24px 0 0"><a href="${esc(opts.buttonUrl)}" style="display:inline-block;background:#be185d;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${esc(opts.buttonText)}</a></p>
 </div></body></html>`;
   return { to: opts.to, subject: opts.subject, text, html };
 }
