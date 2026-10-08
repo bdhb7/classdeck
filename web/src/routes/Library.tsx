@@ -121,7 +121,7 @@ export function LibraryPage() {
   return (
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
       <aside className="hidden lg:block" aria-label="Library sections">
-        <div className="sticky top-24">{sidebar}</div>
+        <div className="sticky top-24 min-h-[calc(100dvh-8rem)] rounded-2xl bg-sidebar p-3 shadow-sm ring-1 ring-brand/10">{sidebar}</div>
       </aside>
       <Dialog open={sidebarOpen} onClose={() => setSidebarOpen(false)} title="Folders">
         {sidebar}
@@ -217,7 +217,9 @@ function LibrarySidebar({
 }) {
   const item = (active: boolean) =>
     `flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 h-10 text-[15px] font-semibold ${
-      active ? 'bg-brand-soft text-brand-text' : 'text-muted hover:bg-surface-2 hover:text-text'
+      active
+        ? 'bg-surface text-brand-text shadow-sm ring-1 ring-brand/15'
+        : 'text-sidebar-text hover:bg-white/55 hover:text-text dark:hover:bg-white/10'
     }`;
   const all = !filters.folder && !filters.favorite && !filters.scope;
   const { data: cfg } = useConfig();
@@ -240,31 +242,31 @@ function LibrarySidebar({
         )}
         <Link to="/?folder=none" onClick={onNavigate} className={item(filters.folder === 'none')}>
           <Inbox className="size-5 shrink-0" /> <span className="flex-1">Not in a folder</span>
-          <span className="text-xs font-medium text-muted">{unfiled}</span>
+          <span className="text-xs font-medium text-sidebar-text">{unfiled}</span>
         </Link>
       </div>
 
       <div>
         <div className="mb-1 flex items-center justify-between px-3">
-          <h2 className="text-xs font-bold tracking-wide text-muted uppercase">Folders</h2>
+          <h2 className="text-xs font-bold tracking-wide text-sidebar-text uppercase">Folders</h2>
           <button
             type="button"
             onClick={() => onFolderDialog({ kind: 'create', parentId: null })}
-            className="grid size-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+            className="grid size-8 place-items-center rounded-lg text-sidebar-text hover:bg-white/55 hover:text-text dark:hover:bg-white/10"
             aria-label="New folder"
             title="New folder"
           >
             <FolderPlus className="size-4.5" />
           </button>
         </div>
-        {folders.length === 0 && <p className="px-3 py-2 text-sm text-muted">No folders yet.</p>}
+        {folders.length === 0 && <p className="px-3 py-2 text-sm text-sidebar-text">No folders yet.</p>}
         <ul className="space-y-0.5">
           {folderTree(folders).map((f) => (
             <li key={f.id} className={`group flex items-center gap-1 ${f.depth ? 'pl-5' : ''}`}>
               <Link to={`/?folder=${f.id}`} onClick={onNavigate} className={item(filters.folder === f.id)} title={f.name}>
                 {filters.folder === f.id ? <FolderOpen className="size-4.5 shrink-0" /> : <FolderIcon className="size-4.5 shrink-0" />}
                 <span className="flex-1 truncate">{f.name}</span>
-                <span className="text-xs font-medium text-muted">{f.lessonCount}</span>
+                <span className="text-xs font-medium text-sidebar-text">{f.lessonCount}</span>
               </Link>
               <Menu
                 subtle
@@ -281,7 +283,7 @@ function LibrarySidebar({
         </ul>
       </div>
 
-      <div className="border-t border-border pt-4">
+      <div className="border-t border-sidebar-text/15 pt-4">
         <Link to="/trash" onClick={onNavigate} className={item(false)}>
           <Trash2 className="size-5 shrink-0" /> Trash
         </Link>

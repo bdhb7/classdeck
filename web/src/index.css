@@ -17,6 +17,9 @@
   --color-brand-hover: #9d174d;
   --color-brand-soft: #fde4ef;
   --color-brand-text: #9d174d;
+  /* Library sidebar: a deeper pink block that stands apart from the page. */
+  --color-sidebar: #f7d3e3;
+  --color-sidebar-text: #5b2a44;
   --color-danger: #b91c1c;
   --color-danger-soft: #fef2f2;
   --color-ok: #047857;
@@ -36,6 +39,8 @@
     --color-brand-hover: #fbcfe8;
     --color-brand-soft: #3d1f33;
     --color-brand-text: #fbcfe8;
+    --color-sidebar: #3a2235;
+    --color-sidebar-text: #ecd3e3;
     --color-danger: #f87171;
     --color-danger-soft: #3a1720;
     --color-ok: #34d399;
