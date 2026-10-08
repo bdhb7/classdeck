@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Copy, ListPlus, Share2, Users, FileUp, Folder as FolderIcon, History, MonitorPlay, Pencil, RotateCcw, Star, Tags, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, ListPlus, Share2, Users, FileUp, Folder as FolderIcon, History, MonitorPlay, Pencil, Star, Tags, Trash2 } from 'lucide-react';
 import {
   useCoverActions,
   useDeleteLesson,
@@ -12,7 +12,6 @@ import {
   useUploadLesson,
   useViewInfo,
 } from '../api/hooks';
-import type { LessonInfo } from '../api/client';
 import { LessonEditor, DISPLAY_MODES } from '../components/LessonEditor';
 import { DetailsDialog } from '../components/DetailsDialog';
 import { AddToPlanDialog } from '../components/PlanDialogs';
@@ -21,7 +20,7 @@ import { useToast } from '../components/Toast';
 import { folderPath } from '../lib/folders';
 import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../components/LessonFrame';
 import { Alert, Button, ButtonLink, Segmented, Spinner } from '../components/ui';
-import { timeAgo, formatBytes, coverGradient } from '../lib/format';
+import { timeAgo, formatBytes } from '../lib/format';
 import { startPresenting } from '../present/start';
 
 const CAPTURE_DELAY_MS = 1800;
@@ -207,7 +206,6 @@ export function LessonDetailPage() {
                 <Copy className="size-4.5" /> {info.isOwner ? 'Duplicate' : 'Save a copy to my library'}
               </Button>
             </section>
-            <CoverPanel info={info} actions={cover} />
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-muted">Content</h2>
               <ButtonLink to={`/lessons/${id}/history`} variant="secondary" className="w-full justify-start">
@@ -266,31 +264,6 @@ function SkippedNotice({ files }: { files: string[] }) {
       Some files in the ZIP were left out because that type of file isn’t allowed: {files.slice(0, 5).join(', ')}
       {files.length > 5 && ` and ${files.length - 5} more`}.
     </Alert>
-  );
-}
-
-/** The cover is captured automatically from the lesson. */
-function CoverPanel({ info, actions }: { info: LessonInfo; actions: ReturnType<typeof useCoverActions> }) {
-  const l = info.lesson;
-  return (
-    <section className="space-y-2">
-      <h2 className="text-sm font-semibold text-muted">Cover image</h2>
-      <div className="aspect-video overflow-hidden rounded-xl ring-1 ring-border">
-        {l.coverUrl ? (
-          <img src={l.coverUrl} alt="" className="size-full object-cover" />
-        ) : (
-          <div className="grid size-full place-items-center p-3 text-center text-sm font-bold text-white" style={{ background: coverGradient(l.id) }}>
-            {info.coverNeedsCapture ? 'Creating a preview…' : l.title}
-          </div>
-        )}
-      </div>
-      {/* Covers uploaded before this option was removed can still be switched back to the automatic one. */}
-      {info.coverCustom && (
-        <Button size="sm" variant="ghost" onClick={() => actions.reset.mutate()} title="Go back to an automatic snapshot of the lesson">
-          <RotateCcw className="size-4" /> Use automatic cover
-        </Button>
-      )}
-    </section>
   );
 }
 
