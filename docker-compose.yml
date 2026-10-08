@@ -10,11 +10,11 @@ services:
     volumes:
       - ./data:/data
     ports:
-      # BIND_ADDR (from .env) defaults to 127.0.0.1: only a reverse proxy on this host can reach the app.
-      # Set BIND_ADDR=0.0.0.0 to test directly by IP without a proxy. Never put the public IP here:
-      # on cloud VMs (GCP, AWS…) it is not on any network interface and Docker cannot bind to it.
-      - "${BIND_ADDR:-127.0.0.1}:3000:3000" # app     -> APP_URL
-      - "${BIND_ADDR:-127.0.0.1}:3001:3001" # content -> CONTENT_URL
+      # Host side is configurable in .env. BIND_ADDR defaults to 127.0.0.1: only a reverse proxy on this host
+      # can reach the app. Set BIND_ADDR=0.0.0.0 to test directly by IP. Never put the public IP here: on
+      # cloud VMs (GCP, AWS…) it is not on any network interface and Docker cannot bind to it.
+      - "${BIND_ADDR:-127.0.0.1}:${APP_HOST_PORT:-3000}:3000"     # app     -> APP_URL
+      - "${BIND_ADDR:-127.0.0.1}:${CONTENT_HOST_PORT:-3001}:3001" # content -> CONTENT_URL
 
   # Optional HTTPS reverse proxy. Enable with COMPOSE_PROFILES=caddy in .env (or `docker compose --profile caddy up -d`).
   # It serves APP_URL and CONTENT_URL on ports 80/443 and gets certificates automatically.

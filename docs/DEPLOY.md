@@ -176,25 +176,31 @@ Use Docker Desktop (WSL 2 backend) or a small Linux VM on Hyper-V — the contai
 
 ## Quick test by IP (no domain, no proxy)
 
-For a short test only — traffic is plain HTTP, so the screen wake lock and the clipboard button don't work.
+For short tests only. Traffic is plain HTTP, so the screen wake lock and the clipboard button don't work, and
+because app and content share one host name (only the port differs) the browser sends the session cookie to the
+content port too. The content server ignores it and lesson code can't read it, but use real host names (above)
+for anything beyond testing.
+
+If the firewall only allows 80 and 443, put the app on 80 and the content on 443 — **as plain HTTP**:
 
 ```ini
 # .env
-APP_URL=http://203.0.113.10:3000        # the public IP you type in the browser
-CONTENT_URL=http://203.0.113.10:3001
-BIND_ADDR=0.0.0.0                        # not the public IP: cloud VMs don't have it on an interface
+APP_URL=http://203.0.113.10              # the public IP you type in the browser
+CONTENT_URL=http://203.0.113.10:443      # http on port 443, no TLS
+BIND_ADDR=0.0.0.0                         # not the public IP: cloud VMs don't have it on an interface
+APP_HOST_PORT=80
+CONTENT_HOST_PORT=443
 TRUST_PROXY=false
 ```
 
-Then allow TCP 3000–3001 in the cloud firewall, ideally only from your own IP. On Google Cloud:
+Or keep the default ports (`APP_URL=http://203.0.113.10:3000`, `CONTENT_URL=http://203.0.113.10:3001`, no
+`*_HOST_PORT`) and allow TCP 3000–3001 in the firewall, ideally only from your own IP. On Google Cloud:
 
 ```bash
 gcloud compute firewall-rules create classdeck-test --allow tcp:3000-3001 \
   --source-ranges <your-ip>/32 --target-tags classdeck-test
 gcloud compute instances add-tags <vm-name> --tags classdeck-test --zone <zone>
 ```
-
-Delete the rule when you're done: `gcloud compute firewall-rules delete classdeck-test`.
 
 ## Troubleshooting
 
@@ -208,4 +214,5 @@ Delete the rule when you're done: `gcloud compute firewall-rules delete classdec
 | Permission denied on `/data` | `sudo chown -R 1000:1000 data` |
 | Caddy log: `challenge failed` / no certificate | Ports 80/443 not reachable from the Internet (cloud firewall), another service already uses them, or the DNS name doesn't point to this server |
 | `failed to bind host port <public-ip>:3000 … cannot assign requested address` | The public IP was put in `ports`. Use `BIND_ADDR=0.0.0.0` (or keep 127.0.0.1 behind a proxy) |
+| `bind: address already in use` on port 80/443 | Another web server (nginx, apache, caddy) runs on the host: `sudo ss -ltnp \| grep -E ':(80\|443) '` |
 | Works on the server (`curl 127.0.0.1:3000`) but not from outside | Cloud firewall / `ufw` doesn't allow 3000–3001, or `BIND_ADDR` is still 127.0.0.1 |
