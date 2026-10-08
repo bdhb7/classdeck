@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Copy, FileUp, Folder as FolderIcon, History, ImagePlus, MonitorPlay, Pencil, RotateCcw, Star, Tags, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, ListPlus, FileUp, Folder as FolderIcon, History, ImagePlus, MonitorPlay, Pencil, RotateCcw, Star, Tags, Trash2 } from 'lucide-react';
 import {
   useCoverActions,
   useDeleteLesson,
@@ -15,6 +15,7 @@ import {
 import type { LessonInfo } from '../api/client';
 import { LessonEditor, DISPLAY_MODES } from '../components/LessonEditor';
 import { DetailsDialog } from '../components/DetailsDialog';
+import { AddToPlanDialog } from '../components/PlanDialogs';
 import { useToast } from '../components/Toast';
 import { folderPath } from '../lib/folders';
 import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../components/LessonFrame';
@@ -39,6 +40,7 @@ export function LessonDetailPage() {
   const folders = useFolders();
   const toast = useToast();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [replaced, setReplaced] = useState<string[] | null>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const frame = useRef<LessonFrameHandle>(null);
@@ -142,6 +144,9 @@ export function LessonDetailPage() {
               <Button variant="secondary" className="w-full justify-start" onClick={() => setDetailsOpen(true)}>
                 <Tags className="size-4.5" /> Edit details
               </Button>
+              <Button variant="secondary" className="w-full justify-start" onClick={() => setPlanOpen(true)}>
+                <ListPlus className="size-4.5" /> Add to lesson plan
+              </Button>
               <Button
                 variant="secondary"
                 className="w-full justify-start"
@@ -197,6 +202,7 @@ export function LessonDetailPage() {
         </div>
       )}
       <DetailsDialog lesson={l} open={detailsOpen} onClose={() => setDetailsOpen(false)} />
+      <AddToPlanDialog lessonId={l.id} lessonTitle={l.title} open={planOpen} onClose={() => setPlanOpen(false)} />
     </div>
   );
 }

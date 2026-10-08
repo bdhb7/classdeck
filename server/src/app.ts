@@ -14,6 +14,7 @@ import { loadSession, type Session } from './auth/sessions.js';
 import authRoutes from './auth/routes.js';
 import lessonRoutes from './lessons/routes.js';
 import libraryRoutes from './lessons/library.js';
+import playlistRoutes from './playlists/routes.js';
 import { LEVELS, SKILLS } from './lessons/taxonomy.js';
 import { buildContentServer } from './content/server.js';
 import { HttpError } from './lib/errors.js';
@@ -118,6 +119,7 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
   await app.register(authRoutes, ctx);
   await app.register(lessonRoutes, ctx);
   await app.register(libraryRoutes, ctx);
+  await app.register(playlistRoutes, ctx);
 
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found.', code: 'not_found' }));
 

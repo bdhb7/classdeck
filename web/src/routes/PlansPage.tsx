@@ -1,0 +1,162 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Copy, ListVideo, MonitorPlay, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import type { PlaylistSummary } from '../api/client';
+import { usePlaylistActions, usePlaylists } from '../api/hooks';
+import { Dialog } from '../components/Dialog';
+import { Menu } from '../components/Menu';
+import { useToast } from '../components/Toast';
+import { Alert, Button, Field, Input, Spinner } from '../components/ui';
+import { coverGradient, timeAgo } from '../lib/format';
+import { startPresenting } from '../present/start';
+
+export function PlansPage() {
+  const plans = usePlaylists();
+  const { create } = usePlaylistActions();
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const [title, setTitle] = useState('');
+
+  const submit = () =>
+    title.trim() && create.mutate({ title: title.trim() }, { onSuccess: (r) => navigate(`/plans/${r.id}`) });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold sm:text-3xl">Lesson plans</h1>
+          <p className="mt-1 max-w-2xl text-muted">Put lessons in order for a class — warm-up, vocabulary, game, exit quiz — and present them one after another.</p>
+        </div>
+        <Button
+          size="lg"
+          onClick={() => {
+            setTitle('');
+            create.reset();
+            setCreating(true);
+          }}
+        >
+          <Plus className="size-5" /> New lesson plan
+        </Button>
+      </div>
+
+      {plans.error && <Alert>{plans.error.message}</Alert>}
+      {plans.isLoading && <Spinner />}
+      {plans.data?.length === 0 && (
+        <div className="rounded-3xl border-2 border-dashed border-border px-6 py-16 text-center">
+          <ListVideo className="mx-auto size-12 text-brand" />
+          <h2 className="mt-3 text-xl font-bold">No lesson plans yet</h2>
+          <p className="mx-auto mt-2 max-w-md text-muted">Create one, add lessons from your library, then present the whole class session with Next / Previous.</p>
+        </div>
+      )}
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {plans.data?.map((p) => (
+          <PlanCard key={p.id} plan={p} />
+        ))}
+      </ul>
+
+      <Dialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        title="New lesson plan"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreating(false)}>
+              Cancel
+            </Button>
+            <Button onClick={submit} disabled={!title.trim() || create.isPending}>
+              Create
+            </Button>
+          </>
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="space-y-3"
+        >
+          <Field label="Name">
+            <Input autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Monday 6A – Animals" />
+          </Field>
+          {create.error && <Alert>{create.error.message}</Alert>}
+        </form>
+      </Dialog>
+    </div>
+  );
+}
+
+function PlanCard({ plan }: { plan: PlaylistSummary }) {
+  const navigate = useNavigate();
+  const { duplicate, remove } = usePlaylistActions();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const covers = plan.covers;
+  return (
+    <li className="flex flex-col rounded-2xl border border-border bg-surface shadow-sm transition-shadow hover:shadow-md">
+      <Link to={`/plans/${plan.id}`} className="relative block aspect-video overflow-hidden rounded-t-2xl bg-surface-2" aria-label={`Open ${plan.title}`}>
+        {covers.length === 0 ? (
+          <div className="grid size-full place-items-center p-4 text-center" style={{ background: coverGradient(plan.id) }}>
+            <span className="line-clamp-3 text-xl font-bold text-white drop-shadow-sm">{plan.title}</span>
+          </div>
+        ) : (
+          <div className={`grid size-full gap-0.5 ${covers.length > 1 ? 'grid-cols-2' : ''} ${covers.length > 2 ? 'grid-rows-2' : ''}`}>
+            {covers.map((c, i) =>
+              c.url ? (
+                <img key={i} src={c.url} alt="" loading="lazy" className={`size-full object-cover ${covers.length === 3 && i === 0 ? 'row-span-2' : ''}`} />
+              ) : (
+                <div key={i} className={covers.length === 3 && i === 0 ? 'row-span-2' : ''} style={{ background: coverGradient(c.lessonId) }} />
+              ),
+            )}
+          </div>
+        )}
+        <span className="absolute right-2 bottom-2 rounded-full bg-black/65 px-2.5 py-1 text-xs font-bold text-white backdrop-blur">
+          {plan.itemCount} lesson{plan.itemCount === 1 ? '' : 's'}
+        </span>
+      </Link>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="min-w-0">
+          <Link to={`/plans/${plan.id}`} className="line-clamp-2 font-semibold hover:text-brand">
+            {plan.title}
+          </Link>
+          <p className="mt-0.5 text-sm text-muted">Edited {timeAgo(plan.updatedAt)}</p>
+        </div>
+        <div className="mt-auto flex gap-2">
+          <button
+            type="button"
+            disabled={!plan.itemCount}
+            onClick={() => startPresenting(navigate, `/present/plan/${plan.id}`)}
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-white hover:bg-brand-hover disabled:opacity-50 dark:text-[#0e1120]"
+          >
+            <MonitorPlay className="size-5" /> Present
+          </button>
+          <Menu
+            label={`More actions for ${plan.title}`}
+            trigger={<MoreHorizontal className="size-5" />}
+            items={[
+              { label: 'Duplicate', icon: <Copy className="size-4" />, onSelect: () => duplicate.mutate(plan.id, { onSuccess: () => toast(`Copied “${plan.title}”`) }) },
+              { label: 'Delete', icon: <Trash2 className="size-4" />, danger: true, onSelect: () => setConfirm(true) },
+            ]}
+          />
+        </div>
+      </div>
+      <Dialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title={`Delete “${plan.title}”?`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={() => remove.mutate(plan.id, { onSuccess: () => setConfirm(false) })}>
+              Delete lesson plan
+            </Button>
+          </>
+        }
+      >
+        <p>Only the plan is deleted. The lessons in it stay in your library.</p>
+      </Dialog>
+    </li>
+  );
+}

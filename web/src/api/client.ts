@@ -132,3 +132,33 @@ export interface ViewInfo {
   versionId: string;
   contentUrl: string;
 }
+
+export interface PlaylistSummary {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: number;
+  updatedAt: number;
+  itemCount: number;
+  covers: { lessonId: string; url: string | null }[];
+}
+
+export interface PlaylistItem {
+  id: string;
+  lessonId: string;
+  note: string;
+  status: 'ok' | 'trashed' | 'unavailable';
+  lesson: Lesson | null;
+}
+
+export interface PlaylistDetail {
+  playlist: Omit<PlaylistSummary, 'itemCount' | 'covers'>;
+  canEdit: boolean;
+  items: PlaylistItem[];
+}
+
+export interface PresentItem extends ViewInfo {
+  itemId: string;
+  lessonId: string;
+  note: string;
+}

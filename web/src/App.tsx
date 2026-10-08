@@ -9,6 +9,10 @@ import { EditLessonPage, LessonDetailPage } from './routes/LessonPages';
 import { PresentPage } from './present/PresentPage';
 import { HistoryPage } from './routes/HistoryPage';
 import { TrashPage } from './routes/TrashPage';
+import { PlansPage } from './routes/PlansPage';
+import { PlanPage } from './routes/PlanPage';
+import { PlanPresentPage } from './present/PlanPresentPage';
+import { NotesPage } from './present/NotesPage';
 
 function RequireAuth() {
   const { data: me, isLoading, error } = useMe();
@@ -27,6 +31,8 @@ export function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/present/:id" element={<PresentPage />} />
+          <Route path="/present/plan/:id" element={<PlanPresentPage />} />
+          <Route path="/present/plan/:id/notes" element={<NotesPage />} />
           <Route element={<AppLayout />}>
             <Route index element={<LibraryPage />} />
             <Route path="/new" element={<NewLessonPage />} />
@@ -34,6 +40,8 @@ export function App() {
             <Route path="/lessons/:id/edit" element={<EditLessonPage />} />
             <Route path="/lessons/:id/history" element={<HistoryPage />} />
             <Route path="/trash" element={<TrashPage />} />
+            <Route path="/plans" element={<PlansPage />} />
+            <Route path="/plans/:id" element={<PlanPage />} />
             <Route path="*" element={<p className="py-16 text-center text-muted">Page not found.</p>} />
           </Route>
         </Route>

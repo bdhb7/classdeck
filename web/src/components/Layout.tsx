@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { LibraryBig, LogOut, Moon, Plus, Sun } from 'lucide-react';
+import { LibraryBig, ListVideo, LogOut, Moon, Plus, Sun } from 'lucide-react';
 import { useAuthAction, useMe } from '../api/hooks';
 import { ButtonLink } from './ui';
 
@@ -8,7 +8,7 @@ export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
       <img src="/favicon.svg" alt="" className="size-8" />
-      ClassDeck
+      <span className="max-sm:sr-only">ClassDeck</span>
     </Link>
   );
 }
@@ -50,9 +50,12 @@ export function AppLayout() {
       <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4">
           <Logo />
-          <nav className="ml-2 hidden items-center gap-1 sm:flex" aria-label="Main">
-            <NavLink to="/" end className={navCls}>
-              <LibraryBig className="size-5" /> My Library
+          <nav className="ml-1 flex items-center gap-1 sm:ml-2" aria-label="Main">
+            <NavLink to="/" end className={navCls} aria-label="My Library">
+              <LibraryBig className="size-5" /> <span className="max-md:hidden">My Library</span>
+            </NavLink>
+            <NavLink to="/plans" className={navCls} aria-label="Lesson plans">
+              <ListVideo className="size-5" /> <span className="max-md:hidden">Lesson plans</span>
             </NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">

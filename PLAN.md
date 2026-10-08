@@ -1,6 +1,6 @@
 # ClassDeck — Kế hoạch & tiến độ
 
-Cập nhật: 2026-10-07 (xong M3)
+Cập nhật: 2026-10-08 (xong M4)
 
 ## Quyết định đã chốt
 - Triển khai: Linux VM + domain + HTTPS sau reverse proxy (Caddy/Nginx/NPM).
@@ -59,12 +59,18 @@ Cập nhật: 2026-10-07 (xong M3)
 - [x] Bài mẫu được gắn sẵn cấp độ, kỹ năng, tag
 - [x] Test: 60 test API (+ tìm kiếm, lọc, phân trang, thư mục & IDOR thư mục, yêu thích, nhân bản, thùng rác) + 8 E2E
 
-### ⏭ M4 — Playlist / Buổi học
-- [ ] Tạo buổi học, thêm bài, kéo thả sắp xếp, ghi chú giáo viên
-- [ ] Trình chiếu playlist: Next/Prev, thanh tiến độ tự ẩn, clicker (PageUp/PageDown khi bài không dùng phím đó, Shift+←/→)
-- [ ] Cửa sổ "Presenter notes" riêng (không lên TV)
+### ✅ M4 — Lesson plans (Buổi học)
+- [x] Tạo/đổi tên/mô tả/xóa/nhân bản lesson plan; danh sách có ảnh ghép từ bìa các bài
+- [x] Thêm bài: hộp thoại chọn nhiều bài (tìm kiếm, thứ tự theo lúc chọn); hoặc từ menu ⋯ của bài / trang chi tiết: "Add to lesson plan…" (kể cả tạo plan mới)
+- [x] Kéo thả sắp xếp (chuột, cảm ứng, bàn phím Space + mũi tên) + nút lên/xuống
+- [x] Ghi chú giáo viên theo từng bài, tự lưu
+- [x] Bài trong plan là tham chiếu: sửa bài gốc → plan thấy ngay; bài vào thùng rác → hiện "In the trash", bỏ qua khi chiếu; xóa hẳn → tự rời plan
+- [x] Trình chiếu plan: thanh tiến độ tự ẩn (bấm vào từng đoạn để nhảy), Next/Prev; **PageDown/PageUp** (clicker) chuyển bài khi bài không dùng phím đó; **Shift+→/←** luôn chuyển; nút ▶ "Present from here" trên từng bài; reload giữ vị trí
+- [x] Cửa sổ "Presenter notes": ghi chú bài hiện tại, bài kế tiếp, đồng hồ, thời gian đã chiếu, điều khiển Next/Prev/nhảy bài — đồng bộ qua BroadcastChannel (không qua server); mở từ trình chiếu không làm mất buổi chiếu khi Chrome thoát fullscreen
+- [x] Thanh điều hướng có "Lesson plans" (cả trên điện thoại)
+- [x] Test: 66 test API (+ plan CRUD, thứ tự, ghi chú, bài trong thùng rác, giới hạn 100 bài, IDOR plan & item) + 9 E2E
 
-### M5 — Chia sẻ
+### ⏭ M5 — Chia sẻ
 - [ ] Chia sẻ theo email: Xem / Được sửa; mục "Shared with me"; thông báo trong app + email
 - [ ] "Save a copy" (fork)
 - [ ] Link công khai read-only: bật/tắt, hạn hết hạn, thu hồi
@@ -88,5 +94,6 @@ Cập nhật: 2026-10-07 (xong M3)
 - `localStorage` trong bài là bộ nhớ tạm (mất khi tải lại trang), vì iframe sandbox không có storage thật. Đổi lại các bài không đọc được dữ liệu của nhau.
 - `connect-src` của bài mặc định chỉ cho các CDN trong allowlist; bài gọi API ngoài (từ điển, TTS…) cần admin thêm host vào `CONTENT_CONNECT_ALLOWLIST`.
 - Ảnh bìa tự động là ảnh chụp lúc mở trang chi tiết bài (sau khi lưu). Bài cần bấm mới hiện nội dung thì ảnh chụp là màn hình đầu tiên; muốn đẹp hơn thì upload ảnh.
+- Cửa sổ ghi chú chỉ hữu ích khi TV là màn hình *mở rộng* (Windows: Win+P → Extend). Nếu laptop *nhân bản* màn hình lên TV thì học sinh cũng thấy cửa sổ ghi chú.
 - Danh sách cấp độ/kỹ năng hiện nằm trong `server/src/lessons/taxonomy.ts`; M6 sẽ cho admin sửa trên giao diện.
 - `REGISTRATION_MODE` mặc định `open` để giáo viên tự đăng ký; nên chuyển sang `invite` sau khi mọi người đã vào (UI admin ở M6, hiện chỉnh qua `.env`).

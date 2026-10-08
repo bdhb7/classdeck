@@ -8,6 +8,9 @@ import {
   type Lesson,
   type LessonFilters,
   type LessonMeta,
+  type PlaylistDetail,
+  type PlaylistSummary,
+  type PresentItem,
   type TrashedLesson,
   type LessonInfo,
   type LessonSource,
@@ -210,3 +213,54 @@ export const discardDraft = (key: string) => api('DELETE', `/api/drafts/${key}`)
 
 export const useConfig = () =>
   useQuery({ queryKey: ['config'], queryFn: () => api<{ contentOrigin: string; cdnAllowlist: string[]; levels: string[]; skills: string[] }>('GET', '/api/config'), staleTime: Infinity });
+
+// ---- lesson plans ----
+
+export const usePlaylists = () => useQuery({ queryKey: ['playlists'], queryFn: () => api<{ playlists: PlaylistSummary[] }>('GET', '/api/playlists').then((r) => r.playlists) });
+
+export const usePlaylist = (id: string) => useQuery({ queryKey: ['playlist', id], queryFn: () => api<PlaylistDetail>('GET', `/api/playlists/${id}`) });
+
+export const usePresentPlaylist = (id: string) =>
+  useQuery({
+    queryKey: ['playlist-present', id],
+    queryFn: () => api<{ title: string; items: PresentItem[] }>('GET', `/api/playlists/${id}/present`),
+    staleTime: 60 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+export function usePlaylistActions(id?: string) {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['playlists'] });
+    if (id) {
+      qc.invalidateQueries({ queryKey: ['playlist', id] });
+      qc.invalidateQueries({ queryKey: ['playlist-present', id] });
+    }
+  };
+  return {
+    create: useMutation({
+      mutationFn: (b: { title: string; description?: string; lessonIds?: string[] }) => api<{ id: string }>('POST', '/api/playlists', b),
+      onSuccess: done,
+    }),
+    update: useMutation({ mutationFn: (b: { title?: string; description?: string }) => api('PUT', `/api/playlists/${id}`, b), onSuccess: done }),
+    remove: useMutation({ mutationFn: (pid: string) => api('DELETE', `/api/playlists/${pid}`), onSuccess: done }),
+    duplicate: useMutation({ mutationFn: (pid: string) => api<{ id: string }>('POST', `/api/playlists/${pid}/duplicate`), onSuccess: done }),
+    addLessons: useMutation({
+      mutationFn: (b: { playlistId: string; lessonIds: string[] }) => api('POST', `/api/playlists/${b.playlistId}/items`, { lessonIds: b.lessonIds }),
+      onSuccess: (_r, b) => {
+        qc.invalidateQueries({ queryKey: ['playlists'] });
+        qc.invalidateQueries({ queryKey: ['playlist', b.playlistId] });
+        qc.invalidateQueries({ queryKey: ['playlist-present', b.playlistId] });
+      },
+    }),
+    removeItem: useMutation({ mutationFn: (itemId: string) => api('DELETE', `/api/playlists/${id}/items/${itemId}`), onSuccess: done }),
+    setNote: useMutation({
+      mutationFn: (b: { itemId: string; note: string }) => api('PATCH', `/api/playlists/${id}/items/${b.itemId}`, { note: b.note }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ['playlist-present', id] }),
+    }),
+    reorder: useMutation({
+      mutationFn: (itemIds: string[]) => api('PUT', `/api/playlists/${id}/order`, { itemIds }),
+      onSettled: done,
+    }),
+  };
+}

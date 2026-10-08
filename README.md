@@ -6,10 +6,12 @@ Lessons can be a single HTML file (pasted or uploaded) or a `.zip` with an `inde
 
 The library has folders (two levels), levels/classes (A1–C2, Pre-IELTS, IELTS, Kids, Young, iTalks), skills and free tags, full-text search (accent-insensitive, prefix matching), filters, favourites, duplicate, and a trash that keeps deleted lessons for 30 days. The level and skill lists live in `server/src/lessons/taxonomy.ts`.
 
+**Lesson plans** put lessons in order for one class (drag to reorder, a private note per lesson) and present them back to back. While presenting a plan: arrow keys and Space go to the lesson; **PageDown/PageUp** (what most presentation clickers send) switch lessons when the lesson doesn't use them; **Shift+→/←** always switch. "Presenter notes" opens a separate window that follows the presentation and can control it — put it on the laptop screen with the TV as an extended display.
+
 - **One container, one data folder.** Node 22 + Fastify + SQLite. Everything lives in `data/` (database + lesson files).
 - **Lesson code is isolated.** Lessons run in a sandboxed iframe served from a *separate origin* (`CONTENT_URL`), so a lesson's JavaScript can never see a teacher's session or call the app's API. See [Security model](#security-model).
 
-> Status: Milestone 3 of 6 — see [PLAN.md](PLAN.md).
+> Status: Milestone 4 of 6 — see [PLAN.md](PLAN.md).
 
 ## Quick start (development)
 

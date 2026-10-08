@@ -32,10 +32,14 @@ export function requireLessonAccess(ctx: Ctx, user: SessionUser, lessonId: strin
   const lesson = ctx.db
     .prepare(`SELECT * FROM lessons WHERE id = ? AND deleted_at IS ${opts.trashed ? 'NOT NULL' : 'NULL'}`)
     .get(lessonId) as LessonRow | undefined;
-  if (!lesson) throw notFound('Lesson not found.');
-  if (lesson.owner_id === user.id) return lesson;
+  if (!lesson || !canAccessLesson(ctx, user, lesson, need)) throw notFound('Lesson not found.');
+  return lesson;
+}
+
+/** The permission rule itself (no existence/trash check). Sharing (M5) extends this. */
+export function canAccessLesson(_ctx: Ctx, user: SessionUser, lesson: Pick<LessonRow, 'owner_id'>, need: Access): boolean {
   void need;
-  throw notFound('Lesson not found.');
+  return lesson.owner_id === user.id;
 }
 
 const manifestSize = (m: Manifest) => Object.values(m.files).reduce((n, f) => n + f.s, 0);

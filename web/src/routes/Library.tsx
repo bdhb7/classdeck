@@ -10,6 +10,7 @@ import {
   Inbox,
   LibraryBig,
   ListFilter,
+  ListPlus,
   MonitorPlay,
   MoreHorizontal,
   Pencil,
@@ -24,6 +25,7 @@ import { api, type Folder, type Lesson, type LessonFilters } from '../api/client
 import { useConfig, useFolderActions, useFolders, useLessonActions, useLessons, useStorage, useTags } from '../api/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { DetailsDialog, FolderSelect } from '../components/DetailsDialog';
+import { AddToPlanDialog } from '../components/PlanDialogs';
 import { Dialog } from '../components/Dialog';
 import { Menu } from '../components/Menu';
 import { useToast } from '../components/Toast';
@@ -332,6 +334,7 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
   const qc = useQueryClient();
   const [details, setDetails] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [planning, setPlanning] = useState(false);
 
   const trash = async () => {
     await api('DELETE', `/api/lessons/${lesson.id}`);
@@ -406,6 +409,7 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
             trigger={<MoreHorizontal className="size-5" />}
             items={[
               { label: 'Edit details', icon: <Tags className="size-4" />, onSelect: () => setDetails(true) },
+              { label: 'Add to lesson plan…', icon: <ListPlus className="size-4" />, onSelect: () => setPlanning(true) },
               { label: 'Move to folder…', icon: <FolderInput className="size-4" />, onSelect: () => setMoving(true) },
               {
                 label: 'Duplicate',
@@ -419,6 +423,7 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
       </div>
       <DetailsDialog lesson={lesson} open={details} onClose={() => setDetails(false)} />
       <MoveDialog lesson={lesson} open={moving} onClose={() => setMoving(false)} />
+      <AddToPlanDialog lessonId={lesson.id} lessonTitle={lesson.title} open={planning} onClose={() => setPlanning(false)} />
     </li>
   );
 }
