@@ -29,12 +29,16 @@ export function Menu({
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
+  // Opened with the keyboard → put focus on the first item (so arrows work and it's highlighted).
+  // Opened with the mouse → focus the menu itself, so no item looks "hovered" before the pointer gets there.
+  const openedByKeyboard = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener('pointerdown', onDown);
-    root.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus();
+    if (openedByKeyboard.current) root.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus();
+    else root.current?.querySelector<HTMLElement>('[role=menu]')?.focus();
     return () => document.removeEventListener('pointerdown', onDown);
   }, [open]);
 
@@ -49,7 +53,7 @@ export function Menu({
       els[(i + 1) % els.length]?.focus();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      els[(i - 1 + els.length) % els.length]?.focus();
+      els[i < 0 ? els.length - 1 : (i - 1 + els.length) % els.length]?.focus();
     }
   };
 
@@ -63,6 +67,15 @@ export function Menu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        onPointerDown={() => (openedByKeyboard.current = false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') openedByKeyboard.current = true;
+          if (e.key === 'ArrowDown' && !open) {
+            e.preventDefault();
+            openedByKeyboard.current = true;
+            setOpen(true);
+          }
+        }}
         onClick={() => setOpen(!open)}
         className={
           triggerClassName
@@ -78,7 +91,8 @@ export function Menu({
         <div
           id={id}
           role="menu"
-          className={`absolute z-30 mt-1.5 min-w-48 rounded-xl border border-border bg-surface p-1.5 shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
+          tabIndex={-1}
+          className={`absolute z-30 outline-none mt-1.5 min-w-56 rounded-xl border border-border bg-surface p-1.5 shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
           {items.map((it) => (
             <button
@@ -89,8 +103,8 @@ export function Menu({
                 setOpen(false);
                 it.onSelect();
               }}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[15px] font-medium focus:outline-none ${
-                it.danger ? 'text-danger hover:bg-danger-soft focus:bg-danger-soft' : 'hover:bg-surface-2 focus:bg-surface-2'
+              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[15px] font-medium whitespace-nowrap focus:outline-none ${
+                it.danger ? 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft' : 'hover:bg-surface-2 focus-visible:bg-surface-2'
               }`}
             >
               {it.icon}
