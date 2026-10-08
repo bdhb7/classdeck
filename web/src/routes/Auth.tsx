@@ -7,10 +7,11 @@ import { Alert, Button, Field, Input } from '../components/ui';
 import { ClipboardPaste, Heart, MonitorPlay, Share2 } from 'lucide-react';
 
 const FEATURES = [
-  { icon: ClipboardPaste, title: 'Paste your lesson', text: 'Copy the HTML from ChatGPT or Claude and save it in one click.' },
-  { icon: MonitorPlay, title: 'Present on the TV', text: 'Full screen, keyboard and clicker friendly, screen stays awake.' },
-  { icon: Share2, title: 'Share with your team', text: 'Send lessons to colleagues or open them with a simple link.' },
+  { icon: ClipboardPaste, title: 'Paste your lesson' },
+  { icon: MonitorPlay, title: 'Present on the TV' },
+  { icon: Share2, title: 'Share with your team' },
 ];
+const TAGLINE = 'Your lessons ready for your students';
 
 /** A tiny "lesson on a TV" drawn with CSS, so the welcome panel needs no image files. */
 function MiniSlide() {
@@ -61,21 +62,15 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
             aria-label="About ClassDeck"
             className="hidden flex-col justify-between gap-6 bg-gradient-to-br from-pink-200 via-pink-100 to-rose-100 p-8 text-rose-950 lg:flex dark:from-[#4a1d3a] dark:via-[#3a1830] dark:to-[#2a1424] dark:text-pink-50"
           >
-            <div>
-              <h2 className="text-[1.7rem] leading-tight font-bold">Your lessons, ready for the big screen.</h2>
-              <p className="mt-2 text-rose-900/80 dark:text-pink-100/80">One place to keep, present and share the interactive lessons you make.</p>
-            </div>
+            <h2 className="text-[1.7rem] leading-tight font-bold">{TAGLINE}</h2>
             <MiniSlide />
             <ul className="space-y-3">
-              {FEATURES.map(({ icon: Icon, title: t, text }) => (
-                <li key={t} className="flex gap-3">
+              {FEATURES.map(({ icon: Icon, title: t }) => (
+                <li key={t} className="flex items-center gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/70 text-brand shadow-sm dark:bg-white/10 dark:text-pink-200">
                     <Icon className="size-5" />
                   </span>
-                  <span>
-                    <span className="block font-semibold">{t}</span>
-                    <span className="block text-sm text-rose-900/80 dark:text-pink-100/75">{text}</span>
-                  </span>
+                  <span className="text-lg font-semibold">{t}</span>
                 </li>
               ))}
             </ul>
@@ -83,7 +78,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           <div className="p-6 sm:p-10">
             {/* On phones the welcome panel is hidden; a single line keeps the page from feeling empty. */}
             <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-brand-text lg:hidden">
-              <MonitorPlay className="size-4.5" /> Your lessons, ready for the big screen.
+              <MonitorPlay className="size-4.5" /> {TAGLINE}
             </p>
             <h1 className="text-2xl font-bold">{title}</h1>
             {subtitle && <p className="mt-1.5 text-muted">{subtitle}</p>}
