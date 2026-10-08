@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Copy, ListPlus, Share2, Users, FileUp, Folder as FolderIcon, History, ImagePlus, MonitorPlay, Pencil, RotateCcw, Star, Tags, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, ListPlus, Share2, Users, FileUp, Folder as FolderIcon, History, MonitorPlay, Pencil, RotateCcw, Star, Tags, Trash2 } from 'lucide-react';
 import {
   useCoverActions,
   useDeleteLesson,
@@ -25,6 +25,8 @@ import { timeAgo, formatBytes, coverGradient } from '../lib/format';
 import { startPresenting } from '../present/start';
 
 const CAPTURE_DELAY_MS = 1800;
+// The 16:9 preview is as large as fits the window height (but at least 28rem wide).
+const PREVIEW_MAX = 'max(28rem, calc((100dvh - 24rem) * 16 / 9))';
 
 export function LessonDetailPage() {
   const { id = '' } = useParams();
@@ -67,7 +69,7 @@ export function LessonDetailPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" style={{ maxWidth: `calc(${PREVIEW_MAX} + 19.5rem)` }}>
       <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-text">
         <ArrowLeft className="size-4" /> My Library
       </Link>
@@ -150,7 +152,7 @@ export function LessonDetailPage() {
           <div
             className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-border"
             // Keep the whole 16:9 preview on screen on wide monitors: limit its width by the available height.
-            style={{ maxWidth: 'max(28rem, calc((100dvh - 24rem) * 16 / 9))' }}
+            style={{ maxWidth: PREVIEW_MAX }}
           >
             {view.data ? (
               <LessonFrame ref={frame} src={view.data.contentUrl} title={l.title} mode={l.displayMode} onMessage={onMessage} className="size-full" />
@@ -227,28 +229,29 @@ export function LessonDetailPage() {
               {replace.error && <Alert>{replace.error.message}</Alert>}
               <p className="text-xs text-muted">An .html file, or a .zip with index.html and its images, sounds and scripts.</p>
             </section>
+            {info.isOwner && (
+              <section className="border-t border-border pt-4">
+                <Button
+                  variant="danger"
+                  className="w-full justify-start"
+                  disabled={del.isPending}
+                  onClick={() =>
+                    del.mutate(id, {
+                      onSuccess: () => {
+                        toast(`“${l.title}” moved to the trash`, { label: 'Open trash', run: () => navigate('/trash') });
+                        navigate('/', { replace: true });
+                      },
+                    })
+                  }
+                >
+                  <Trash2 className="size-4.5" /> Move to trash
+                </Button>
+              </section>
+            )}
           </aside>
         )}
       </div>
 
-      {info.isOwner && (
-        <div className="border-t border-border pt-5">
-          <Button
-            variant="danger"
-            disabled={del.isPending}
-            onClick={() =>
-              del.mutate(id, {
-                onSuccess: () => {
-                  toast(`“${l.title}” moved to the trash`, { label: 'Open trash', run: () => navigate('/trash') });
-                  navigate('/', { replace: true });
-                },
-              })
-            }
-          >
-            <Trash2 className="size-4.5" /> Move to trash
-          </Button>
-        </div>
-      )}
       <DetailsDialog lesson={l} open={detailsOpen} onClose={() => setDetailsOpen(false)} />
       <AddToPlanDialog lessonId={l.id} lessonTitle={l.title} open={planOpen} onClose={() => setPlanOpen(false)} />
       {info.isOwner && <ShareDialog lessonId={l.id} title={l.title} open={shareOpen} onClose={() => setShareOpen(false)} />}
@@ -265,8 +268,8 @@ function SkippedNotice({ files }: { files: string[] }) {
   );
 }
 
+/** The cover is captured automatically from the lesson. */
 function CoverPanel({ info, actions }: { info: LessonInfo; actions: ReturnType<typeof useCoverActions> }) {
-  const input = useRef<HTMLInputElement>(null);
   const l = info.lesson;
   return (
     <section className="space-y-2">
@@ -280,28 +283,12 @@ function CoverPanel({ info, actions }: { info: LessonInfo; actions: ReturnType<t
           </div>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" onClick={() => input.current?.click()} disabled={actions.upload.isPending}>
-          <ImagePlus className="size-4" /> {actions.upload.isPending ? 'Uploading…' : 'Upload image'}
+      {/* Covers uploaded before this option was removed can still be switched back to the automatic one. */}
+      {info.coverCustom && (
+        <Button size="sm" variant="ghost" onClick={() => actions.reset.mutate()} title="Go back to an automatic snapshot of the lesson">
+          <RotateCcw className="size-4" /> Use automatic cover
         </Button>
-        {info.coverCustom && (
-          <Button size="sm" variant="ghost" onClick={() => actions.reset.mutate()} title="Go back to an automatic snapshot of the lesson">
-            <RotateCcw className="size-4" /> Use automatic
-          </Button>
-        )}
-      </div>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) actions.upload.mutate(f);
-        }}
-      />
-      {actions.upload.error && <Alert>{actions.upload.error.message}</Alert>}
+      )}
     </section>
   );
 }
