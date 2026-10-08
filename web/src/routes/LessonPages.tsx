@@ -69,7 +69,8 @@ export function LessonDetailPage() {
   };
 
   return (
-    <div className="space-y-5" style={{ maxWidth: `calc(${PREVIEW_MAX} + 19.5rem)` }}>
+    // Centred: on very wide screens the leftover space is split evenly on both sides.
+    <div className="mx-auto space-y-5" style={{ maxWidth: `calc(${PREVIEW_MAX} + 19.5rem)` }}>
       <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-text">
         <ArrowLeft className="size-4" /> My Library
       </Link>
