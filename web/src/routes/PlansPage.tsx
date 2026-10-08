@@ -31,8 +31,8 @@ export function PlansPage() {
       {plans.isLoading && <Spinner />}
       {plans.data && (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-5">
-          {/* "New" tile: first slot of the grid, a square about half the size of a plan card. */}
-          <li className="grid min-h-40 items-center justify-items-start">
+          {/* "New" tile: first slot of the grid, same size as a plan card. */}
+          <li className="flex">
             <button
               type="button"
               onClick={() => {
@@ -40,10 +40,10 @@ export function PlansPage() {
                 create.reset();
                 setCreating(true);
               }}
-              className="flex aspect-square w-1/2 min-w-36 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand/50 bg-brand-soft/60 p-3 text-center font-semibold text-brand-text transition-colors hover:border-brand hover:bg-brand-soft"
+              className="flex min-h-72 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-brand/50 bg-brand-soft/60 p-4 text-center text-lg font-semibold text-brand-text transition-colors hover:border-brand hover:bg-brand-soft"
             >
-              <span className="grid size-12 place-items-center rounded-full bg-brand text-white shadow-sm dark:text-[#2a1a24]">
-                <Plus className="size-7" />
+              <span className="grid size-16 place-items-center rounded-full bg-brand text-white shadow-sm dark:text-[#2a1a24]">
+                <Plus className="size-9" />
               </span>
               New lesson plan
             </button>
