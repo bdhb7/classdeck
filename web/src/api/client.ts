@@ -56,6 +56,9 @@ export interface Lesson {
   tags: string[];
   favorite: boolean;
   folderId: string | null;
+  permission: 'owner' | 'edit' | 'view';
+  owner: { id: string; name: string } | null;
+  schoolShared: boolean;
 }
 
 export interface Folder {
@@ -65,12 +68,13 @@ export interface Folder {
   lessonCount: number;
 }
 
-export interface TrashedLesson extends Omit<Lesson, 'levels' | 'skills' | 'tags' | 'favorite' | 'folderId'> {
+export interface TrashedLesson extends Pick<Lesson, 'id' | 'title' | 'description' | 'displayMode' | 'createdAt' | 'updatedAt' | 'size' | 'coverUrl'> {
   deletedAt: number;
   purgeAt: number;
 }
 
 export interface LessonFilters {
+  scope?: 'mine' | 'shared' | 'school';
   q?: string;
   folder?: string;
   level?: string;
@@ -161,4 +165,40 @@ export interface PresentItem extends ViewInfo {
   itemId: string;
   lessonId: string;
   note: string;
+}
+
+export interface PublicLink {
+  url: string;
+  createdAt: number;
+  expiresAt: number | null;
+}
+
+export interface SharePerson {
+  userId: string;
+  name: string;
+  email: string;
+  permission: 'view' | 'edit';
+  sharedAt: number;
+}
+
+export interface ShareInfo {
+  people: SharePerson[];
+  link: PublicLink | null;
+  schoolLibrary: boolean;
+  schoolShared: boolean;
+}
+
+export interface Notification {
+  id: string;
+  kind: 'lesson_shared' | string;
+  data: { lessonId?: string; title?: string; by?: string; permission?: string };
+  createdAt: number;
+  read: boolean;
+}
+
+export interface PublicView {
+  kind: 'lesson' | 'playlist';
+  title: string;
+  expiresAt: number | null;
+  items: (ViewInfo & { itemId: string; lessonId: string })[];
 }

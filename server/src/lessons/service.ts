@@ -22,6 +22,7 @@ export interface LessonRow {
   cover_custom: number;
   cover_version_id: string | null;
   folder_id: string | null;
+  school_shared_at: number | null;
 }
 
 /**
@@ -36,10 +37,26 @@ export function requireLessonAccess(ctx: Ctx, user: SessionUser, lessonId: strin
   return lesson;
 }
 
-/** The permission rule itself (no existence/trash check). Sharing (M5) extends this. */
-export function canAccessLesson(_ctx: Ctx, user: SessionUser, lesson: Pick<LessonRow, 'owner_id'>, need: Access): boolean {
-  void need;
-  return lesson.owner_id === user.id;
+export type Permission = 'owner' | 'edit' | 'view';
+const RANK: Record<Permission, number> = { view: 1, edit: 2, owner: 3 };
+
+/**
+ * What this user may do with this lesson: owner > shared with them (edit/view) > published to the school
+ * library (view). null = no access. This is the only place the rule lives.
+ */
+export function lessonPermission(ctx: Ctx, user: SessionUser, lesson: Pick<LessonRow, 'id' | 'owner_id' | 'school_shared_at'>): Permission | null {
+  if (lesson.owner_id === user.id) return 'owner';
+  const share = ctx.db.prepare('SELECT permission FROM lesson_shares WHERE lesson_id = ? AND user_id = ?').pluck().get(lesson.id, user.id) as
+    | Permission
+    | undefined;
+  if (share) return share;
+  if (ctx.cfg.schoolLibrary && lesson.school_shared_at) return 'view';
+  return null;
+}
+
+export function canAccessLesson(ctx: Ctx, user: SessionUser, lesson: Pick<LessonRow, 'id' | 'owner_id' | 'school_shared_at'>, need: Access): boolean {
+  const p = lessonPermission(ctx, user, lesson);
+  return p !== null && RANK[p] >= RANK[need];
 }
 
 const manifestSize = (m: Manifest) => Object.values(m.files).reduce((n, f) => n + f.s, 0);

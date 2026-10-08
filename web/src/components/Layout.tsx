@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { LibraryBig, ListVideo, LogOut, Moon, Plus, Sun } from 'lucide-react';
 import { useAuthAction, useMe } from '../api/hooks';
 import { ButtonLink } from './ui';
+import { NotificationBell } from './NotificationBell';
 
 export function Logo() {
   return (
@@ -62,6 +63,7 @@ export function AppLayout() {
             <ButtonLink to="/new" className="max-sm:px-3" aria-label="New lesson">
               <Plus className="size-5" /> <span className="max-sm:hidden">New lesson</span>
             </ButtonLink>
+            <NotificationBell />
             <ThemeToggle />
             <span className="hidden max-w-40 truncate px-2 text-sm text-muted md:block" title={me?.email}>
               {me?.name}

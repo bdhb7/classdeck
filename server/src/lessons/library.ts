@@ -5,13 +5,15 @@ import type { Ctx } from '../app.js';
 import { audit } from '../lib/audit.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { LEVELS, SKILLS } from './taxonomy.js';
-import { duplicateLesson, getLabels, purgeLesson, requireLessonAccess, type LessonRow } from './service.js';
+import type { SessionUser } from '../auth/sessions.js';
+import { assertQuota, duplicateLesson, getLabels, lessonPermission, purgeLesson, requireLessonAccess, type LessonRow } from './service.js';
 import { lessonDto } from './routes.js';
 
 const ULID = /^[0-9A-Z]{26}$/;
 const idParams = z.object({ id: z.string().regex(ULID) });
 
 const listQuery = z.object({
+  scope: z.enum(['mine', 'shared', 'school']).default('mine'),
   q: z.string().trim().max(200).optional(),
   folder: z.union([z.literal('none'), z.string().regex(ULID)]).optional(),
   level: z.enum(LEVELS).optional(),
@@ -51,7 +53,8 @@ export function requireFolder(ctx: Ctx, userId: string, folderId: string) {
   return f;
 }
 
-export function withLabels(ctx: Ctx, userId: string, rows: (LessonRow & { size?: number })[]) {
+export function withLabels(ctx: Ctx, user: SessionUser, rows: (LessonRow & { size?: number })[]) {
+  const userId = user.id;
   const labels = getLabels(
     ctx,
     rows.map((r) => r.id),
@@ -64,7 +67,22 @@ export function withLabels(ctx: Ctx, userId: string, rows: (LessonRow & { size?:
           .all(userId, ...rows.map((r) => r.id)) as string[])
       : [],
   );
-  return rows.map((r) => ({ ...lessonDto(r), ...labels.get(r.id)!, favorite: favs.has(r.id), folderId: r.folder_id }));
+  const owners = new Map<string, string>();
+  const ownerName = ctx.db.prepare('SELECT name FROM users WHERE id = ?').pluck();
+  for (const r of rows) if (r.owner_id !== userId && !owners.has(r.owner_id)) owners.set(r.owner_id, ownerName.get(r.owner_id) as string);
+  return rows.map((r) => {
+    const permission = lessonPermission(ctx, user, r) ?? 'view';
+    return {
+      ...lessonDto(r),
+      ...labels.get(r.id)!,
+      favorite: favs.has(r.id),
+      // Folders belong to the owner; for others the lesson is simply "shared".
+      folderId: permission === 'owner' ? r.folder_id : null,
+      permission,
+      owner: permission === 'owner' ? null : { id: r.owner_id, name: owners.get(r.owner_id) ?? '' },
+      schoolShared: Boolean(r.school_shared_at),
+    };
+  });
 }
 
 export default async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -73,8 +91,23 @@ export default async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/lessons', async (req) => {
     const u = user(req);
     const q = listQuery.parse(req.query);
-    const where = ['l.owner_id = @uid', 'l.deleted_at IS NULL'];
+    const where = ['l.deleted_at IS NULL'];
     const params: Record<string, unknown> = { uid: u.id };
+    if (q.scope === 'mine' && q.favorite) {
+      // Favorites span everything I can see: my lessons, ones shared with me, and the school library.
+      where.push(
+        `(l.owner_id = @uid OR EXISTS (SELECT 1 FROM lesson_shares s WHERE s.lesson_id = l.id AND s.user_id = @uid)${
+          ctx.cfg.schoolLibrary ? ' OR l.school_shared_at IS NOT NULL' : ''
+        })`,
+      );
+    } else if (q.scope === 'mine') where.push('l.owner_id = @uid');
+    else if (q.scope === 'shared') where.push('l.owner_id <> @uid AND EXISTS (SELECT 1 FROM lesson_shares s WHERE s.lesson_id = l.id AND s.user_id = @uid)');
+    else {
+      if (!ctx.cfg.schoolLibrary) throw notFound('The school library is turned off.');
+      // Only lessons whose owner is still active.
+      where.push("l.school_shared_at IS NOT NULL AND EXISTS (SELECT 1 FROM users o WHERE o.id = l.owner_id AND o.status = 'active')");
+    }
+    if (q.scope !== 'mine' && q.folder) throw badRequest('Folders only apply to your own lessons.');
 
     const match = q.q ? ftsQuery(q.q) : null;
     if (match) {
@@ -120,7 +153,7 @@ export default async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
          WHERE ${whereSql} ORDER BY ${order} LIMIT @limit OFFSET @offset`,
       )
       .all({ ...params, limit: q.limit, offset: q.offset }) as (LessonRow & { size: number })[];
-    return { total, lessons: withLabels(ctx, u.id, rows) };
+    return { total, lessons: withLabels(ctx, u, rows) };
   });
 
   /** Tags in use (for the filter list and tag suggestions). */
@@ -151,7 +184,9 @@ export default async function libraryRoutes(app: FastifyInstance, ctx: Ctx) {
     const u = user(req);
     const { id } = idParams.parse(req.params);
     const src = requireLessonAccess(ctx, u, id, 'view');
-    const title = `Copy of ${src.title}`.slice(0, 200);
+    // A copy of someone else's lesson counts towards your own storage.
+    if (src.owner_id !== u.id) assertQuota(ctx, u.id, (db.prepare('SELECT size FROM lesson_versions WHERE id = ?').pluck().get(src.current_version_id) as number) ?? 0);
+    const title = (src.owner_id === u.id ? `Copy of ${src.title}` : src.title).slice(0, 200);
     const newId = duplicateLesson(ctx, src, u.id, title, src.owner_id === u.id ? src.folder_id : null);
     audit(db, { actorId: u.id, action: 'lesson.duplicate', target: newId, ip: req.ip, details: { from: id } });
     return { id: newId };

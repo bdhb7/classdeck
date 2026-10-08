@@ -11,10 +11,11 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, MonitorPlay, NotebookText, Play, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, GripVertical, MonitorPlay, NotebookText, Play, Plus, Share2, Trash2, X } from 'lucide-react';
 import type { PlaylistItem } from '../api/client';
 import { usePlaylist, usePlaylistActions } from '../api/hooks';
 import { AddLessonsDialog } from '../components/PlanDialogs';
+import { PlanShareDialog } from '../components/ShareDialog';
 import { Dialog } from '../components/Dialog';
 import { Alert, Button, Spinner, Textarea } from '../components/ui';
 import { coverGradient } from '../lib/format';
@@ -28,6 +29,7 @@ export function PlanPage() {
   const [order, setOrder] = useState<string[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   // Local order wins between a drag and the server's confirmation.
   useEffect(() => setOrder(null), [plan.data]);
@@ -96,6 +98,9 @@ export function PlanPage() {
           <Button size="lg" variant="secondary" disabled={!playable.length} onClick={openNotes} title="Opens a window with your notes. Keep it on the laptop screen while the TV shows the lessons.">
             <NotebookText className="size-5" /> Presenter notes
           </Button>
+          <Button size="lg" variant="secondary" onClick={() => setSharing(true)} aria-label="Share" title="Public link">
+            <Share2 className="size-5" />
+          </Button>
         </div>
       </div>
 
@@ -141,6 +146,7 @@ export function PlanPage() {
         </>
       )}
 
+      <PlanShareDialog playlistId={id} title={p.title} open={sharing} onClose={() => setSharing(false)} />
       <AddLessonsDialog
         open={adding}
         onClose={() => setAdding(false)}

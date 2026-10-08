@@ -6,12 +6,14 @@ Lessons can be a single HTML file (pasted or uploaded) or a `.zip` with an `inde
 
 The library has folders (two levels), levels/classes (A1–C2, Pre-IELTS, IELTS, Kids, Young, iTalks), skills and free tags, full-text search (accent-insensitive, prefix matching), filters, favourites, duplicate, and a trash that keeps deleted lessons for 30 days. The level and skill lists live in `server/src/lessons/taxonomy.ts`.
 
+**Sharing:** share a lesson with colleagues by email (*can view* / *can edit*; they get an in-app notification and an email), publish it to the **school library**, or create a **public link** that anyone can present without an account (optional expiry; turning it off or making a new link stops the old one at once). Recipients can "Save a copy" to change it freely. Lesson plans can have a public link too (teacher notes are never shown).
+
 **Lesson plans** put lessons in order for one class (drag to reorder, a private note per lesson) and present them back to back. While presenting a plan: arrow keys and Space go to the lesson; **PageDown/PageUp** (what most presentation clickers send) switch lessons when the lesson doesn't use them; **Shift+→/←** always switch. "Presenter notes" opens a separate window that follows the presentation and can control it — put it on the laptop screen with the TV as an extended display.
 
 - **One container, one data folder.** Node 22 + Fastify + SQLite. Everything lives in `data/` (database + lesson files).
 - **Lesson code is isolated.** Lessons run in a sandboxed iframe served from a *separate origin* (`CONTENT_URL`), so a lesson's JavaScript can never see a teacher's session or call the app's API. See [Security model](#security-model).
 
-> Status: Milestone 4 of 6 — see [PLAN.md](PLAN.md).
+> Status: Milestone 5 of 6 — see [PLAN.md](PLAN.md).
 
 ## Quick start (development)
 
@@ -78,6 +80,8 @@ All settings are environment variables (see [.env.example](.env.example)).
 | `DEFAULT_QUOTA_MB` | `1024` | Storage quota for new users |
 | `VERSION_KEEP` | `20` | Versions kept per lesson |
 | `SEED_SAMPLES` | `true` | Give new accounts the sample lessons |
+| `SCHOOL_LIBRARY` | `true` | Let teachers publish lessons to a library every teacher can see |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | — | Outgoing email. Empty `SMTP_HOST` = no email (everything else works) |
 
 ## Backup and restore
 
@@ -106,8 +110,9 @@ ClassDeck runs HTML/JavaScript written by its users and shows it to other people
 3. **Signed, expiring content URLs** (HMAC, 6–12 h). Only users with access get one.
 4. **CSP** on both origins. Lessons may load files only from the CDN allowlist and may only `fetch()` from the connect allowlist (prevents sending data to arbitrary servers).
 5. **CSRF token + strict `Origin` check** on every state-changing request. (The content subdomain is "same-site" with the app, so SameSite cookies alone are not enough.)
-6. **Access checks in one place** (`requireLessonAccess`) — another user's lesson returns 404, never 403, so ids can't be probed.
-7. **argon2id** password hashing, per-IP rate limit and per-account lockout on login, audit log of sign-ins and deletions.
+6. **Access checks in one place** (`lessonPermission` / `requireLessonAccess`: owner → shared edit/view → school library view) — a lesson you can't see returns 404, never 403, so ids can't be probed.
+7. **Public links** are 256-bit random tokens; every visit re-checks that the link is active and unexpired, the creator is not locked and the lesson is not in the trash. Tokens are masked in request logs.
+8. **argon2id** password hashing, per-IP rate limit and per-account lockout on login, audit log of sign-ins and deletions.
 
 **Uploads:** `.zip` files are read in memory and never extracted to disk or executed. Paths with `..`, absolute paths, symlinks and encrypted entries are rejected; sizes are checked against the real decompressed bytes (not the header) with a compression-ratio limit against zip bombs; only whitelisted file types (web pages, styles, scripts, images, audio, video, fonts) are kept, others are skipped and reported. Cover images must be PNG/JPEG/WebP (checked by content, not name). Each user has a storage quota.
 

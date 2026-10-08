@@ -13,6 +13,7 @@ import { PlansPage } from './routes/PlansPage';
 import { PlanPage } from './routes/PlanPage';
 import { PlanPresentPage } from './present/PlanPresentPage';
 import { NotesPage } from './present/NotesPage';
+import { PublicPage } from './present/PublicPage';
 
 function RequireAuth() {
   const { data: me, isLoading, error } = useMe();
@@ -29,6 +30,8 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        {/* Public, present-only links: no sign-in. */}
+        <Route path="/s/:token" element={<PublicPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/present/:id" element={<PresentPage />} />
           <Route path="/present/plan/:id" element={<PlanPresentPage />} />

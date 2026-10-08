@@ -11,6 +11,10 @@ import {
   type PlaylistDetail,
   type PlaylistSummary,
   type PresentItem,
+  type PublicLink,
+  type PublicView,
+  type ShareInfo,
+  type Notification,
   type TrashedLesson,
   type LessonInfo,
   type LessonSource,
@@ -212,7 +216,7 @@ export const saveDraft = (key: string, d: Omit<Draft, 'updatedAt'>) => api<{ sav
 export const discardDraft = (key: string) => api('DELETE', `/api/drafts/${key}`);
 
 export const useConfig = () =>
-  useQuery({ queryKey: ['config'], queryFn: () => api<{ contentOrigin: string; cdnAllowlist: string[]; levels: string[]; skills: string[] }>('GET', '/api/config'), staleTime: Infinity });
+  useQuery({ queryKey: ['config'], queryFn: () => api<{ contentOrigin: string; cdnAllowlist: string[]; levels: string[]; skills: string[]; schoolLibrary: boolean; email: boolean }>('GET', '/api/config'), staleTime: Infinity });
 
 // ---- lesson plans ----
 
@@ -264,3 +268,68 @@ export function usePlaylistActions(id?: string) {
     }),
   };
 }
+
+// ---- sharing ----
+
+export const useShares = (lessonId: string, enabled = true) =>
+  useQuery({ queryKey: ['shares', lessonId], queryFn: () => api<ShareInfo>('GET', `/api/lessons/${lessonId}/shares`), enabled });
+
+export function useShareActions(lessonId: string) {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['shares', lessonId] });
+    qc.invalidateQueries({ queryKey: ['lesson', lessonId] });
+    qc.invalidateQueries({ queryKey: ['lessons'] });
+  };
+  return {
+    add: useMutation({ mutationFn: (b: { email: string; permission: 'view' | 'edit' }) => api('POST', `/api/lessons/${lessonId}/shares`, b), onSuccess: done }),
+    change: useMutation({
+      mutationFn: (b: { userId: string; permission: 'view' | 'edit' }) => api('PATCH', `/api/lessons/${lessonId}/shares/${b.userId}`, { permission: b.permission }),
+      onSuccess: done,
+    }),
+    remove: useMutation({ mutationFn: (userId: string) => api('DELETE', `/api/lessons/${lessonId}/shares/${userId}`), onSuccess: done }),
+    school: useMutation({ mutationFn: (published: boolean) => api('PUT', `/api/lessons/${lessonId}/school`, { published }), onSuccess: done }),
+  };
+}
+
+/** Public link of a lesson or a lesson plan. */
+export function useLinkActions(kind: 'lessons' | 'playlists', id: string) {
+  const qc = useQueryClient();
+  const key = kind === 'lessons' ? ['shares', id] : ['plan-link', id];
+  const done = () => qc.invalidateQueries({ queryKey: key });
+  return {
+    create: useMutation({
+      mutationFn: (expiresInDays: number | null) => api<{ link: PublicLink }>('POST', `/api/${kind}/${id}/link`, { expiresInDays }),
+      onSuccess: done,
+    }),
+    revoke: useMutation({ mutationFn: () => api('DELETE', `/api/${kind}/${id}/link`), onSuccess: done }),
+  };
+}
+
+export const usePlanLink = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['plan-link', id], queryFn: () => api<{ link: PublicLink | null }>('GET', `/api/playlists/${id}/link`).then((r) => r.link), enabled });
+
+export function useLeaveShare() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: { lessonId: string; userId: string }) => api('DELETE', `/api/lessons/${b.lessonId}/shares/${b.userId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['lessons'] }),
+  });
+}
+
+export const useNotifications = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => api<{ unread: number; items: Notification[] }>('GET', '/api/notifications'),
+    enabled,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
+export function useMarkNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api('POST', '/api/notifications/read'), onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }) });
+}
+
+export const usePublicView = (token: string) =>
+  useQuery({ queryKey: ['public', token], queryFn: () => api<PublicView>('GET', `/api/public/${token}`), retry: false, staleTime: 60 * 60_000 });

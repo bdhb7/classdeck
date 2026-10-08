@@ -1,6 +1,6 @@
 # ClassDeck — Kế hoạch & tiến độ
 
-Cập nhật: 2026-10-08 (xong M4)
+Cập nhật: 2026-10-08 (xong M5)
 
 ## Quyết định đã chốt
 - Triển khai: Linux VM + domain + HTTPS sau reverse proxy (Caddy/Nginx/NPM).
@@ -70,14 +70,19 @@ Cập nhật: 2026-10-08 (xong M4)
 - [x] Thanh điều hướng có "Lesson plans" (cả trên điện thoại)
 - [x] Test: 66 test API (+ plan CRUD, thứ tự, ghi chú, bài trong thùng rác, giới hạn 100 bài, IDOR plan & item) + 9 E2E
 
-### ⏭ M5 — Chia sẻ
-- [ ] Chia sẻ theo email: Xem / Được sửa; mục "Shared with me"; thông báo trong app + email
-- [ ] "Save a copy" (fork)
-- [ ] Link công khai read-only: bật/tắt, hạn hết hạn, thu hồi
-- [ ] (Tùy chọn) Thư viện chung của trường
-- [ ] Test ma trận quyền đầy đủ
+### ✅ M5 — Chia sẻ
+- [x] Chia sẻ bài theo email với quyền **Can view** / **Can edit**; đổi quyền, thu hồi; người nhận tự gỡ khỏi danh sách của mình
+- [x] Quyền tập trung một chỗ (`lessonPermission`): chủ → được chia sẻ (sửa/xem) → thư viện chung (xem). Người sửa không xóa bài, không quản lý chia sẻ, không thấy thư mục của chủ
+- [x] "Shared with me", "School library" trên sidebar; thẻ bài ghi "by <chủ bài>"; menu theo quyền
+- [x] **Save a copy** (fork) — bản sao độc lập, tính vào dung lượng người lưu
+- [x] Thông báo trong app (chuông trên đầu trang, tự cập nhật mỗi phút) + **email** qua SMTP (gửi nền, lỗi chỉ ghi log, nội dung được escape)
+- [x] **Link công khai** cho bài và lesson plan: không cần đăng nhập, trang "Start" rồi vào toàn màn hình; hạn 1/7/30/90 ngày hoặc không hạn; "New link" làm link cũ hết hiệu lực; "Turn off link". Mỗi lần mở đều kiểm tra lại: còn hạn, người tạo chưa bị khóa, bài chưa vào thùng rác. Link plan **không bao giờ** lộ ghi chú giáo viên
+- [x] **Thư viện chung của trường** (`SCHOOL_LIBRARY=true` mặc định): chủ bài tự publish/unpublish
+- [x] Token link công khai bị che trong log server; rate limit cho trang công khai và thao tác chia sẻ
+- [x] Bài được chia sẻ dùng được trong lesson plan của người nhận; bị thu hồi → hiện "no longer available", bỏ qua khi chiếu
+- [x] Test: 80 test API (+ ma trận quyền owner/edit/view/none, link hết hạn/thu hồi/tạo lại/chủ bị khóa/bài trong thùng rác, thư viện chung bật/tắt, email & escape, favorites, log không lộ token) + 11 E2E
 
-### M6 — Admin, hồ sơ, vận hành
+### ⏭ M6 — Admin, hồ sơ, vận hành
 - [ ] Admin: chế độ đăng ký (open/invite/closed), link mời + email, tạo tài khoản, khóa/mở, reset mật khẩu, quota, xem audit log
 - [ ] Hồ sơ: tên, đổi mật khẩu, avatar; quên mật khẩu qua email
 - [ ] Rà soát accessibility; E2E luồng đầy đủ dán → lưu → chiếu → chia sẻ → người khác mở
@@ -94,6 +99,8 @@ Cập nhật: 2026-10-08 (xong M4)
 - `localStorage` trong bài là bộ nhớ tạm (mất khi tải lại trang), vì iframe sandbox không có storage thật. Đổi lại các bài không đọc được dữ liệu của nhau.
 - `connect-src` của bài mặc định chỉ cho các CDN trong allowlist; bài gọi API ngoài (từ điển, TTS…) cần admin thêm host vào `CONTENT_CONNECT_ALLOWLIST`.
 - Ảnh bìa tự động là ảnh chụp lúc mở trang chi tiết bài (sau khi lưu). Bài cần bấm mới hiện nội dung thì ảnh chụp là màn hình đầu tiên; muốn đẹp hơn thì upload ảnh.
+- Chia sẻ theo email chỉ với người **đã có tài khoản**; mời người mới (gửi link mời qua email) thuộc M6. Hệ quả nhỏ: giáo viên có thể biết một email đã có tài khoản hay chưa — chấp nhận được trong một trường.
+- Link công khai lưu token dạng rõ trong DB để giáo viên copy lại được; ai đọc được file DB thì cũng đã đọc được toàn bộ bài giảng.
 - Cửa sổ ghi chú chỉ hữu ích khi TV là màn hình *mở rộng* (Windows: Win+P → Extend). Nếu laptop *nhân bản* màn hình lên TV thì học sinh cũng thấy cửa sổ ghi chú.
 - Danh sách cấp độ/kỹ năng hiện nằm trong `server/src/lessons/taxonomy.ts`; M6 sẽ cho admin sửa trên giao diện.
 - `REGISTRATION_MODE` mặc định `open` để giáo viên tự đăng ký; nên chuyển sang `invite` sau khi mọi người đã vào (UI admin ở M6, hiện chỉnh qua `.env`).

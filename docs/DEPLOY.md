@@ -170,6 +170,20 @@ On the **SSL** tab of each: request a Let's Encrypt certificate, enable *Force S
 - `curl -sI https://content.classdeck.school.edu/healthz` → `200`, and has **no** `set-cookie`.
 - In the browser dev tools on a lesson page, the lesson iframe's URL starts with your `CONTENT_URL`.
 
+## Email (SMTP)
+
+Add to `.env`, then `docker compose up -d`:
+
+```ini
+SMTP_HOST=mail.example.com
+SMTP_PORT=465
+SMTP_USER=notifications@example.com
+SMTP_PASS=********
+SMTP_FROM="ClassDeck <notifications@example.com>"
+```
+
+Sending happens in the background; failures are logged (`docker compose logs classdeck | grep -i email`) and never block the app. If you see `535 authentication failed`, check the username/password with your mail provider (some require an app password or enabling SMTP for the mailbox).
+
 ## Running on Windows Server
 
 Use Docker Desktop (WSL 2 backend) or a small Linux VM on Hyper-V — the container is identical. For the proxy, IIS with *Application Request Routing* + *URL Rewrite* works: create two sites (one per hostname) each with a reverse-proxy rule to `http://127.0.0.1:3000` and `http://127.0.0.1:3001`; enable "Preserve host header" (`system.webServer/proxy preserveHostHeader=true`) and raise *maxAllowedContentLength* to 60 MB on the app site.

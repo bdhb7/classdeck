@@ -145,7 +145,7 @@ export default async function playlistRoutes(app: FastifyInstance, ctx: Ctx) {
     const p = requirePlaylist(ctx, u, id, 'view');
     const resolved = resolveItems(ctx, u, id);
     const visible = resolved.filter((r) => r.status !== 'unavailable').map((r) => r.lesson);
-    const dtos = new Map(withLabels(ctx, u.id, visible).map((d) => [d.id, d]));
+    const dtos = new Map(withLabels(ctx, u, visible).map((d) => [d.id, d]));
     return {
       playlist: playlistDto(p),
       canEdit: true,

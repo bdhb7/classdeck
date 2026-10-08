@@ -14,18 +14,23 @@ import {
   MonitorPlay,
   MoreHorizontal,
   Pencil,
+  School,
   Search,
+  Share2,
   Star,
+  UserMinus,
+  Users,
   Tags,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { api, type Folder, type Lesson, type LessonFilters } from '../api/client';
-import { useConfig, useFolderActions, useFolders, useLessonActions, useLessons, useStorage, useTags } from '../api/hooks';
+import { useConfig, useFolderActions, useFolders, useLeaveShare, useLessonActions, useLessons, useMe, useStorage, useTags } from '../api/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { DetailsDialog, FolderSelect } from '../components/DetailsDialog';
 import { AddToPlanDialog } from '../components/PlanDialogs';
+import { ShareDialog } from '../components/ShareDialog';
 import { Dialog } from '../components/Dialog';
 import { Menu } from '../components/Menu';
 import { useToast } from '../components/Toast';
@@ -45,7 +50,9 @@ type FolderDialog = { kind: 'create'; parentId: string | null } | { kind: 'renam
 
 export function LibraryPage() {
   const [params, setParams] = useSearchParams();
+  const scopeParam = params.get('scope');
   const filters: LessonFilters = {
+    scope: scopeParam === 'shared' || scopeParam === 'school' ? scopeParam : undefined,
     q: params.get('q') ?? undefined,
     folder: params.get('folder') ?? undefined,
     level: params.get('level') ?? undefined,
@@ -73,7 +80,19 @@ export function LibraryPage() {
   const total = lessons.data?.pages[0]?.total;
   const filtering = Boolean(filters.q || filters.level || filters.skill || filters.tag);
   const currentFolder = folders.data?.folders.find((f) => f.id === filters.folder);
-  const heading = filters.favorite ? 'Favorites' : filters.folder === 'none' ? 'Not in a folder' : currentFolder ? currentFolder.name : 'My Library';
+  const heading =
+    filters.scope === 'shared'
+      ? 'Shared with me'
+      : filters.scope === 'school'
+        ? 'School library'
+        : filters.favorite
+          ? 'Favorites'
+          : filters.folder === 'none'
+            ? 'Not in a folder'
+            : currentFolder
+              ? currentFolder.name
+              : 'My Library';
+  const elsewhere = Boolean(filters.scope || filters.favorite || filters.folder);
   const newLessonQuery = currentFolder ? `?folder=${currentFolder.id}` : '';
 
   // Infinite scroll: load the next page when the sentinel comes into view.
@@ -121,7 +140,7 @@ export function LibraryPage() {
             <h1 className="truncate text-2xl font-bold sm:text-3xl">{heading}</h1>
             <p className="mt-1 text-muted">
               {total !== undefined ? `${total} lesson${total === 1 ? '' : 's'}` : ' '}
-              {storage.data && !filters.folder && !filters.favorite && (
+              {storage.data && !elsewhere && (
                 <span title="Storage used by your lessons, including older versions and the trash">
                   {' · '}
                   {formatBytes(storage.data.used)} of {formatBytes(storage.data.quota)} used
@@ -141,7 +160,7 @@ export function LibraryPage() {
               () => {
                 const prev = new URLSearchParams(window.location.search);
                 const keep = new URLSearchParams();
-                for (const k of ['folder', 'fav', 'sort']) if (prev.get(k)) keep.set(k, prev.get(k)!);
+                for (const k of ['scope', 'folder', 'fav', 'sort']) if (prev.get(k)) keep.set(k, prev.get(k)!);
                 return keep;
               },
               { replace: true },
@@ -150,7 +169,13 @@ export function LibraryPage() {
 
         {lessons.error && <Alert>{lessons.error.message}</Alert>}
         {lessons.isLoading && <Spinner />}
-        {total === 0 && !filtering && !filters.folder && !filters.favorite && <EmptyLibrary />}
+        {total === 0 && !filtering && !elsewhere && <EmptyLibrary />}
+        {total === 0 && !filtering && filters.scope === 'shared' && (
+          <p className="py-12 text-center text-muted">Nothing here yet. When another teacher shares a lesson with you, it appears here.</p>
+        )}
+        {total === 0 && !filtering && filters.scope === 'school' && (
+          <p className="py-12 text-center text-muted">No lessons in the school library yet. Publish one from its “Share” dialog.</p>
+        )}
         {total === 0 && filtering && <p className="py-12 text-center text-muted">No lessons match these filters.</p>}
         {total === 0 && !filtering && filters.favorite && (
           <p className="py-12 text-center text-muted">Star a lesson to see it here.</p>
@@ -193,7 +218,8 @@ function LibrarySidebar({
     `flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 h-10 text-[15px] font-semibold ${
       active ? 'bg-brand-soft text-brand-text' : 'text-muted hover:bg-surface-2 hover:text-text'
     }`;
-  const all = !filters.folder && !filters.favorite;
+  const all = !filters.folder && !filters.favorite && !filters.scope;
+  const { data: cfg } = useConfig();
   return (
     <nav className="space-y-6" aria-label="Library">
       <div className="space-y-1">
@@ -203,6 +229,14 @@ function LibrarySidebar({
         <Link to="/?fav=1" onClick={onNavigate} className={item(Boolean(filters.favorite))}>
           <Star className="size-5 shrink-0" /> Favorites
         </Link>
+        <Link to="/?scope=shared" onClick={onNavigate} className={item(filters.scope === 'shared')}>
+          <Users className="size-5 shrink-0" /> Shared with me
+        </Link>
+        {cfg?.schoolLibrary && (
+          <Link to="/?scope=school" onClick={onNavigate} className={item(filters.scope === 'school')}>
+            <School className="size-5 shrink-0" /> School library
+          </Link>
+        )}
         <Link to="/?folder=none" onClick={onNavigate} className={item(filters.folder === 'none')}>
           <Inbox className="size-5 shrink-0" /> <span className="flex-1">Not in a folder</span>
           <span className="text-xs font-medium text-muted">{unfiled}</span>
@@ -335,6 +369,11 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
   const [details, setDetails] = useState(false);
   const [moving, setMoving] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const leave = useLeaveShare();
+  const { data: me } = useMe();
+  const isOwner = lesson.permission === 'owner';
+  const canEdit = isOwner || lesson.permission === 'edit';
 
   const trash = async () => {
     await api('DELETE', `/api/lessons/${lesson.id}`);
@@ -376,7 +415,19 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
           <Link to={`/lessons/${lesson.id}`} className="line-clamp-2 font-semibold hover:text-brand">
             {lesson.title}
           </Link>
-          <p className="mt-0.5 text-sm text-muted">Edited {timeAgo(lesson.updatedAt)}</p>
+          <p className="mt-0.5 text-sm text-muted">
+            {lesson.owner ? (
+              <>
+                by <span className="font-medium text-text">{lesson.owner.name}</span>
+                {lesson.permission === 'edit' ? ' · you can edit' : ''}
+              </>
+            ) : (
+              <>
+                Edited {timeAgo(lesson.updatedAt)}
+                {lesson.schoolShared && ' · in school library'}
+              </>
+            )}
+          </p>
           {labels.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {labels.slice(0, 4).map((l) => (
@@ -396,34 +447,64 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
           >
             <MonitorPlay className="size-5" /> Present
           </button>
-          <Link
-            to={`/lessons/${lesson.id}/edit`}
-            className="grid size-10 place-items-center rounded-xl border border-border text-muted hover:bg-surface-2 hover:text-text"
-            aria-label={`Edit code of ${lesson.title}`}
-            title="Edit code"
-          >
-            <Pencil className="size-4.5" />
-          </Link>
+          {canEdit && (
+            <Link
+              to={`/lessons/${lesson.id}/edit`}
+              className="grid size-10 place-items-center rounded-xl border border-border text-muted hover:bg-surface-2 hover:text-text"
+              aria-label={`Edit code of ${lesson.title}`}
+              title="Edit code"
+            >
+              <Pencil className="size-4.5" />
+            </Link>
+          )}
           <Menu
             label={`More actions for ${lesson.title}`}
             trigger={<MoreHorizontal className="size-5" />}
-            items={[
-              { label: 'Edit details', icon: <Tags className="size-4" />, onSelect: () => setDetails(true) },
-              { label: 'Add to lesson plan…', icon: <ListPlus className="size-4" />, onSelect: () => setPlanning(true) },
-              { label: 'Move to folder…', icon: <FolderInput className="size-4" />, onSelect: () => setMoving(true) },
-              {
-                label: 'Duplicate',
-                icon: <Copy className="size-4" />,
-                onSelect: () => actions.duplicate.mutate(lesson.id, { onSuccess: () => toast(`Copied “${lesson.title}”`) }),
-              },
-              { label: 'Move to trash', icon: <Trash2 className="size-4" />, danger: true, onSelect: trash },
-            ]}
+            items={
+              isOwner
+                ? [
+                    { label: 'Share…', icon: <Share2 className="size-4" />, onSelect: () => setSharing(true) },
+                    { label: 'Edit details', icon: <Tags className="size-4" />, onSelect: () => setDetails(true) },
+                    { label: 'Add to lesson plan…', icon: <ListPlus className="size-4" />, onSelect: () => setPlanning(true) },
+                    { label: 'Move to folder…', icon: <FolderInput className="size-4" />, onSelect: () => setMoving(true) },
+                    {
+                      label: 'Duplicate',
+                      icon: <Copy className="size-4" />,
+                      onSelect: () => actions.duplicate.mutate(lesson.id, { onSuccess: () => toast(`Copied “${lesson.title}”`) }),
+                    },
+                    { label: 'Move to trash', icon: <Trash2 className="size-4" />, danger: true, onSelect: trash },
+                  ]
+                : [
+                    {
+                      label: 'Save a copy to my library',
+                      icon: <Copy className="size-4" />,
+                      onSelect: () =>
+                        actions.duplicate.mutate(lesson.id, {
+                          onSuccess: (r) => toast(`Saved a copy of “${lesson.title}”`, { label: 'Open', run: () => navigate(`/lessons/${r.id}`) }),
+                          onError: (e) => toast(e.message),
+                        }),
+                    },
+                    { label: 'Add to lesson plan…', icon: <ListPlus className="size-4" />, onSelect: () => setPlanning(true) },
+                    ...(canEdit ? [{ label: 'Edit details', icon: <Tags className="size-4" />, onSelect: () => setDetails(true) }] : []),
+                    ...(me && !lesson.schoolShared
+                      ? [
+                          {
+                            label: 'Remove from “Shared with me”',
+                            icon: <UserMinus className="size-4" />,
+                            danger: true,
+                            onSelect: () => leave.mutate({ lessonId: lesson.id, userId: me.id }),
+                          },
+                        ]
+                      : []),
+                  ]
+            }
           />
         </div>
       </div>
       <DetailsDialog lesson={lesson} open={details} onClose={() => setDetails(false)} />
       <MoveDialog lesson={lesson} open={moving} onClose={() => setMoving(false)} />
       <AddToPlanDialog lessonId={lesson.id} lessonTitle={lesson.title} open={planning} onClose={() => setPlanning(false)} />
+      {isOwner && <ShareDialog lessonId={lesson.id} title={lesson.title} open={sharing} onClose={() => setSharing(false)} />}
     </li>
   );
 }

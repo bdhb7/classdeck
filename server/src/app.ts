@@ -15,14 +15,17 @@ import authRoutes from './auth/routes.js';
 import lessonRoutes from './lessons/routes.js';
 import libraryRoutes from './lessons/library.js';
 import playlistRoutes from './playlists/routes.js';
+import sharingRoutes, { redactTokens } from './sharing/routes.js';
 import { LEVELS, SKILLS } from './lessons/taxonomy.js';
 import { buildContentServer } from './content/server.js';
 import { HttpError } from './lib/errors.js';
+import { createMailer, type Mailer } from './mail/mailer.js';
 
 export interface Ctx {
   cfg: Config;
   db: DB;
   blobs: BlobStore;
+  mailer: Mailer;
   logger: FastifyBaseLogger | boolean | { level: string };
 }
 
@@ -36,14 +39,31 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // Endpoints that run before a session (and therefore a CSRF token) exists. They still require a same-origin Origin header.
 const CSRF_EXEMPT = new Set(['/api/auth/login', '/api/auth/register']);
 
-export function createContext(cfg: Config, opts: { dbFile?: string; logger?: Ctx['logger'] } = {}): Ctx {
+export function createContext(cfg: Config, opts: { dbFile?: string; logger?: Ctx['logger']; mailer?: Mailer } = {}): Ctx {
   const db = openDb(opts.dbFile ?? path.join(cfg.dataDir, 'classdeck.db'));
-  return { cfg, db, blobs: new BlobStore(db, path.join(cfg.dataDir, 'blobs')), logger: opts.logger ?? { level: cfg.logLevel } };
+  return {
+    cfg,
+    db,
+    blobs: new BlobStore(db, path.join(cfg.dataDir, 'blobs')),
+    mailer: opts.mailer ?? createMailer(cfg, console),
+    logger: opts.logger ?? { level: cfg.logLevel },
+  };
+}
+
+/** Request logs without secrets: public-link tokens in URLs are replaced by [token]. */
+export function loggerOptions(ctx: Ctx) {
+  if (!ctx.logger || typeof ctx.logger !== 'object' || 'child' in ctx.logger) return ctx.logger;
+  return {
+    ...ctx.logger,
+    serializers: {
+      req: (req: { method: string; url: string; host?: string; ip?: string }) => ({ method: req.method, url: redactTokens(req.url), host: req.host, remoteAddress: req.ip }),
+    },
+  };
 }
 
 export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
   const { cfg, db } = ctx;
-  const app = Fastify({ logger: ctx.logger, trustProxy: cfg.trustProxy as boolean, bodyLimit: cfg.maxHtmlBytes + 64 * 1024 });
+  const app = Fastify({ logger: loggerOptions(ctx), trustProxy: cfg.trustProxy as boolean, bodyLimit: cfg.maxHtmlBytes + 64 * 1024 });
 
   await app.register(cookie);
   await app.register(helmet, {
@@ -114,12 +134,20 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
     db.prepare('SELECT 1').get();
     return { ok: true };
   });
-  app.get('/api/config', async () => ({ contentOrigin: cfg.contentOrigin, cdnAllowlist: cfg.cdnAllowlist, levels: LEVELS, skills: SKILLS }));
+  app.get('/api/config', async () => ({
+    contentOrigin: cfg.contentOrigin,
+    cdnAllowlist: cfg.cdnAllowlist,
+    levels: LEVELS,
+    skills: SKILLS,
+    schoolLibrary: cfg.schoolLibrary,
+    email: ctx.mailer.enabled,
+  }));
 
   await app.register(authRoutes, ctx);
   await app.register(lessonRoutes, ctx);
   await app.register(libraryRoutes, ctx);
   await app.register(playlistRoutes, ctx);
+  await app.register(sharingRoutes, ctx);
 
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found.', code: 'not_found' }));
 

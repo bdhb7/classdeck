@@ -196,15 +196,17 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     const lesson = requireLessonAccess(ctx, u, id, 'view');
     const manifest = currentManifest(ctx, lesson);
     const size = Object.values(manifest.files).reduce((n, f) => n + f.s, 0);
+    const dto = withLabels(ctx, u, [{ ...lesson, size }])[0];
+    const canEdit = dto.permission === 'owner' || dto.permission === 'edit';
     return {
-      lesson: withLabels(ctx, u.id, [{ ...lesson, size }])[0],
+      lesson: dto,
       fileCount: Object.keys(manifest.files).length,
       currentVersionId: lesson.current_version_id,
       // The client captures a thumbnail when the automatic cover is missing or out of date.
-      coverNeedsCapture: !lesson.cover_custom && lesson.cover_version_id !== lesson.current_version_id,
+      coverNeedsCapture: canEdit && !lesson.cover_custom && lesson.cover_version_id !== lesson.current_version_id,
       coverCustom: Boolean(lesson.cover_custom),
-      canEdit: true,
-      isOwner: lesson.owner_id === u.id,
+      canEdit,
+      isOwner: dto.permission === 'owner',
     };
   });
 

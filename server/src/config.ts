@@ -39,6 +39,13 @@ const schema = z.object({
   DEFAULT_QUOTA_MB: z.coerce.number().positive().default(1024),
   VERSION_KEEP: z.coerce.number().int().positive().default(20),
   SEED_SAMPLES: z.string().default('true'),
+  SCHOOL_LIBRARY: z.enum(['true', 'false']).default('true'),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
   LOG_LEVEL: z.string().default('info'),
 });
 
@@ -84,6 +91,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     defaultQuotaBytes: e.DEFAULT_QUOTA_MB * 1024 * 1024,
     versionKeep: e.VERSION_KEEP,
     seedSamples: e.SEED_SAMPLES === 'true',
+    schoolLibrary: e.SCHOOL_LIBRARY === 'true',
+    smtp: e.SMTP_HOST
+      ? {
+          host: e.SMTP_HOST,
+          port: e.SMTP_PORT,
+          // Port 465 uses TLS from the start; 587/25 upgrade with STARTTLS.
+          secure: e.SMTP_SECURE ? e.SMTP_SECURE === 'true' : e.SMTP_PORT === 465,
+          user: e.SMTP_USER,
+          pass: e.SMTP_PASS,
+          from: e.SMTP_FROM ?? e.SMTP_USER ?? 'classdeck@localhost',
+        }
+      : null,
     logLevel: e.LOG_LEVEL,
   };
 }
