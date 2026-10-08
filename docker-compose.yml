@@ -10,7 +10,8 @@ services:
     volumes:
       - ./data:/data
     ports:
-      # Bound to localhost: the reverse proxy on this host is the only public entry point.
-      # If your proxy runs elsewhere (e.g. Nginx Proxy Manager in a container), see docs/DEPLOY.md.
-      - "127.0.0.1:3000:3000" # app     -> APP_URL
-      - "127.0.0.1:3001:3001" # content -> CONTENT_URL
+      # BIND_ADDR (from .env) defaults to 127.0.0.1: only a reverse proxy on this host can reach the app.
+      # Set BIND_ADDR=0.0.0.0 to test directly by IP without a proxy. Never put the public IP here:
+      # on cloud VMs (GCP, AWS…) it is not on any network interface and Docker cannot bind to it.
+      - "${BIND_ADDR:-127.0.0.1}:3000:3000" # app     -> APP_URL
+      - "${BIND_ADDR:-127.0.0.1}:3001:3001" # content -> CONTENT_URL

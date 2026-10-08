@@ -152,6 +152,28 @@ On the **SSL** tab of each: request a Let's Encrypt certificate, enable *Force S
 
 Use Docker Desktop (WSL 2 backend) or a small Linux VM on Hyper-V — the container is identical. For the proxy, IIS with *Application Request Routing* + *URL Rewrite* works: create two sites (one per hostname) each with a reverse-proxy rule to `http://127.0.0.1:3000` and `http://127.0.0.1:3001`; enable "Preserve host header" (`system.webServer/proxy preserveHostHeader=true`) and raise *maxAllowedContentLength* to 60 MB on the app site.
 
+## Quick test by IP (no domain, no proxy)
+
+For a short test only — traffic is plain HTTP, so the screen wake lock and the clipboard button don't work.
+
+```ini
+# .env
+APP_URL=http://203.0.113.10:3000        # the public IP you type in the browser
+CONTENT_URL=http://203.0.113.10:3001
+BIND_ADDR=0.0.0.0                        # not the public IP: cloud VMs don't have it on an interface
+TRUST_PROXY=false
+```
+
+Then allow TCP 3000–3001 in the cloud firewall, ideally only from your own IP. On Google Cloud:
+
+```bash
+gcloud compute firewall-rules create classdeck-test --allow tcp:3000-3001 \
+  --source-ranges <your-ip>/32 --target-tags classdeck-test
+gcloud compute instances add-tags <vm-name> --tags classdeck-test --zone <zone>
+```
+
+Delete the rule when you're done: `gcloud compute firewall-rules delete classdeck-test`.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
@@ -162,3 +184,5 @@ Use Docker Desktop (WSL 2 backend) or a small Linux VM on Hyper-V — the contai
 | "This lesson link has expired" | the presenter page was open for over 6 hours; reload it |
 | Container exits with "SESSION_SECRET … required" | secrets missing from `.env` |
 | Permission denied on `/data` | `sudo chown -R 1000:1000 data` |
+| `failed to bind host port <public-ip>:3000 … cannot assign requested address` | The public IP was put in `ports`. Use `BIND_ADDR=0.0.0.0` (or keep 127.0.0.1 behind a proxy) |
+| Works on the server (`curl 127.0.0.1:3000`) but not from outside | Cloud firewall / `ufw` doesn't allow 3000–3001, or `BIND_ADDR` is still 127.0.0.1 |
