@@ -182,7 +182,13 @@ SMTP_PASS=********
 SMTP_FROM="ClassDeck <notifications@example.com>"
 ```
 
-Sending happens in the background; failures are logged (`docker compose logs classdeck | grep -i email`) and never block the app. If you see `535 authentication failed`, check the username/password with your mail provider (some require an app password or enabling SMTP for the mailbox).
+Check it by sending a test email (waits and prints the server's answer):
+
+```bash
+docker compose exec classdeck node dist/cli/test-email.js you@example.com
+```
+
+In normal use sending happens in the background; failures are logged (`docker compose logs classdeck | grep -i email`) and never block the app. If you see `535 authentication failed`, check the username/password with your mail provider (some require an app password or enabling SMTP for the mailbox).
 
 ## Running on Windows Server
 
