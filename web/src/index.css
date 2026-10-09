@@ -52,9 +52,19 @@
   }
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }
+  /*
+   * Desktop scaling: the whole UI is sized in rem, so scaling the root font size keeps every page
+   * in the same proportions as on a Full HD (1920 px) screen. 1920 px → 16 px (100%),
+   * 1600 → 13.3 px, 1366/1280 → 12 px (75%, the floor so text stays readable).
+   * Phones and tablets (< 1024 px) keep the normal 16 px. Lessons run in their own iframe and
+   * are not affected. Media queries use the browser's default rem, so breakpoints don't shift.
+   */
+  @media (min-width: 64rem) {
+    html { font-size: clamp(12px, calc(100vw / 120), 16px); }
+  }
   body {
     @apply bg-bg text-text font-sans antialiased;
-    font-size: 16px;
+    font-size: 1rem;
   }
   :focus-visible {
     outline: 3px solid var(--color-brand);

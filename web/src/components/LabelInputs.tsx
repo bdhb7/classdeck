@@ -64,7 +64,7 @@ export function TagInput({ value, onChange, suggestions }: { value: string[]; on
           }}
           onBlur={() => text && add(text)}
           placeholder={value.length ? '' : 'e.g. animals, unit 3, halloween'}
-          className="h-8 min-w-32 flex-1 bg-transparent px-1 text-[15px] outline-none placeholder:text-muted/70"
+          className="h-8 min-w-32 flex-1 bg-transparent px-1 text-[0.9375rem] outline-none placeholder:text-muted/70"
         />
         <datalist id={listId}>
           {suggestions

@@ -13,7 +13,7 @@ export function FolderSelect({ value, onChange, id }: { value: string | null; on
       id={id}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value || null)}
-      className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none"
+      className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-[0.9375rem] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none"
     >
       <option value="">No folder</option>
       {folderTree(data?.folders ?? []).map((f) => (

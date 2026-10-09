@@ -17,7 +17,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
-const selectCls = 'h-10 rounded-xl border border-border bg-surface px-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
+const selectCls = 'h-10 rounded-xl border border-border bg-surface px-3 text-[0.9375rem] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
 
 export function AdminPage() {
   const { data: me } = useMe();
@@ -35,7 +35,7 @@ export function AdminPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setParams(t.id === 'overview' ? {} : { tab: t.id }, { replace: true })}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-[15px] font-semibold whitespace-nowrap ${
+            className={`-mb-px border-b-2 px-4 py-2.5 text-[0.9375rem] font-semibold whitespace-nowrap ${
               tab === t.id ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-text'
             }`}
           >

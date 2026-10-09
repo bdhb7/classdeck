@@ -12,7 +12,7 @@ const variants: Record<Variant, string> = {
   ghost: 'text-muted hover:text-text hover:bg-surface-2',
   danger: 'bg-danger-soft text-danger hover:bg-danger hover:text-white',
 };
-const sizes: Record<Size, string> = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-4 text-[15px]', lg: 'h-14 px-6 text-lg' };
+const sizes: Record<Size, string> = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-4 text-[0.9375rem]', lg: 'h-14 px-6 text-lg' };
 
 export const btn = (variant: Variant = 'primary', size: Size = 'md', extra = '') => `${base} ${variants[variant]} ${sizes[size]} ${extra}`;
 
@@ -61,7 +61,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 const inputCls =
-  'w-full rounded-xl border border-border bg-surface px-3.5 text-[15px] text-text placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/20';
+  'w-full rounded-xl border border-border bg-surface px-3.5 text-[0.9375rem] text-text placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/20';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className = '', ...rest }, ref) {
   return <input ref={ref} className={`${inputCls} h-11 ${className}`} {...rest} />;

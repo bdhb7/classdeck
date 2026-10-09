@@ -216,7 +216,7 @@ function LibrarySidebar({
   onNavigate: () => void;
 }) {
   const item = (active: boolean) =>
-    `flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 h-10 text-[15px] font-semibold ${
+    `flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 h-10 text-[0.9375rem] font-semibold ${
       active
         ? 'bg-surface text-brand-text shadow-sm ring-1 ring-brand/15'
         : 'text-sidebar-text hover:bg-white/55 hover:text-text dark:hover:bg-white/10'
@@ -305,7 +305,7 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
     return () => clearTimeout(t);
   }, [q, filters.q]);
 
-  const select = 'h-11 rounded-xl border border-border bg-surface px-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
+  const select = 'h-11 rounded-xl border border-border bg-surface px-3 text-[0.9375rem] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
   const active = Boolean(filters.q || filters.level || filters.skill || filters.tag);
   return (
     // Search on the left (next to the sidebar); filters and sorting grouped on the right.

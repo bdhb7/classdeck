@@ -103,7 +103,7 @@ export function Menu({
                 setOpen(false);
                 it.onSelect();
               }}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[15px] font-medium whitespace-nowrap focus:outline-none ${
+              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[0.9375rem] font-medium whitespace-nowrap focus:outline-none ${
                 it.danger ? 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft' : 'hover:bg-surface-2 focus-visible:bg-surface-2'
               }`}
             >
