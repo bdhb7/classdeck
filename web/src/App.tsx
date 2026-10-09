@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { useMe } from './api/hooks';
 import { AppLayout } from './components/Layout';
 import { Alert, Spinner } from './components/ui';
-import { ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './routes/Auth';
+import { ForgotPage, LoginPage, RegisterPage, ResetPage } from './routes/Auth';
 import { AdminPage } from './routes/AdminPage';
 import { ProfilePage } from './routes/ProfilePage';
 import { LibraryPage } from './routes/Library';
@@ -32,7 +32,6 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/join/:token" element={<JoinPage />} />
         <Route path="/forgot" element={<ForgotPage />} />
         <Route path="/reset/:token" element={<ResetPage />} />
         {/* Public, present-only links: no sign-in. */}

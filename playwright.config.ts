@@ -21,7 +21,7 @@ export default defineConfig({
   webServer: [
     {
       // Server log goes to test-results/server.log (useful when a test fails).
-      command: `rm -rf ${DATA} && mkdir -p ${DATA} && cd server && DATA_DIR=../${DATA} LOG_LEVEL=info npx tsx src/main.ts > ../test-results/server.log 2>&1`,
+      command: `rm -rf ${DATA} && mkdir -p ${DATA} && cd server && DATA_DIR=../${DATA} LOG_LEVEL=info EMAIL_VERIFICATION=false MAIL_CAPTURE_FILE=../${DATA}/mail.jsonl npx tsx src/main.ts > ../test-results/server.log 2>&1`,
       url: 'http://127.0.0.1:3000/api/healthz',
       reuseExistingServer: false,
     },

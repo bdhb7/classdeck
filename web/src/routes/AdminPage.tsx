@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
-import { ArrowDown, ArrowUp, Check, Copy, KeyRound, Lock, LockOpen, MailPlus, MoreHorizontal, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Copy, KeyRound, Lock, LockOpen, MoreHorizontal, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import type { AdminUser } from '../api/client';
-import { useAdminActions, useAdminInvites, useAdminOverview, useAdminSettings, useAdminUsers, useAudit, useMe } from '../api/hooks';
+import { useAdminActions, useAdminOverview, useAdminSettings, useAdminUsers, useAudit, useMe } from '../api/hooks';
 import { Avatar } from '../components/Avatar';
 import { Dialog } from '../components/Dialog';
 import { Menu } from '../components/Menu';
@@ -12,7 +12,6 @@ import { formatBytes, timeAgo } from '../lib/format';
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'people', label: 'People' },
-  { id: 'invites', label: 'Invitations' },
   { id: 'settings', label: 'Settings' },
   { id: 'activity', label: 'Activity' },
 ] as const;
@@ -47,7 +46,6 @@ export function AdminPage() {
       <div role="tabpanel">
         {tab === 'overview' && <Overview />}
         {tab === 'people' && <People />}
-        {tab === 'invites' && <Invites />}
         {tab === 'settings' && <Settings />}
         {tab === 'activity' && <Activity />}
       </div>
@@ -105,10 +103,9 @@ function Overview() {
       </div>
       {!d.email && (
         <Alert kind="warn">
-          Email is not set up, so invitations and password links can’t be sent automatically — copy them and send them yourself (Zalo, Teams…). Set SMTP_* in the server’s .env to enable email.
+          Email is not set up: sign-up can’t confirm addresses with a code, and password links can’t be sent automatically — copy them and send them yourself (Zalo, Teams…). Set SMTP_* in the server’s .env to enable email.
         </Alert>
       )}
-      {d.pendingInvites > 0 && <Alert kind="info">{d.pendingInvites} invitation(s) not used yet.</Alert>}
     </div>
   );
 }
@@ -352,84 +349,6 @@ function PasswordLinkDialog({ user, onClose }: { user: AdminUser | null; onClose
   );
 }
 
-// ---------------- Invitations ----------------
-
-function Invites() {
-  const invites = useAdminInvites();
-  const { data: o } = useAdminOverview();
-  const { invite, revokeInvite } = useAdminActions();
-  const [f, setF] = useState({ email: '', role: 'teacher' as 'teacher' | 'admin', sendEmail: true });
-  const status = { pending: 'Not used yet', used: 'Used', expired: 'Expired' };
-  return (
-    <div className="space-y-6">
-      <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <MailPlus className="size-5 text-brand" /> Invite a teacher
-        </h2>
-        <p className="text-sm text-muted">An invitation link works once, for 7 days, even when sign-up is invitation-only. Leave the email empty for a link anyone can use once.</p>
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            invite.mutate({ email: f.email.trim() || undefined, role: f.role, sendEmail: f.sendEmail });
-          }}
-        >
-          <label className="min-w-56 flex-1">
-            <span className="sr-only">Email (optional)</span>
-            <Input type="email" placeholder="teacher@school.edu (optional)" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-          </label>
-          <select aria-label="Role" className={`${selectCls} h-11`} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as 'teacher' | 'admin' })}>
-            <option value="teacher">Teacher</option>
-            <option value="admin">Administrator</option>
-          </select>
-          <Button type="submit" disabled={invite.isPending}>
-            Create invitation
-          </Button>
-        </form>
-        {o?.email && f.email && (
-          <label className="flex items-center gap-2.5 text-sm">
-            <input type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={f.sendEmail} onChange={(e) => setF({ ...f, sendEmail: e.target.checked })} />
-            Email the invitation
-          </label>
-        )}
-        {invite.error && <Alert>{invite.error.message}</Alert>}
-        {invite.data && (
-          <div className="space-y-2">
-            <Alert kind="info">{invite.data.emailed ? 'Invitation emailed. You can also copy the link:' : 'Copy this link and send it to the teacher:'}</Alert>
-            <CopyField value={invite.data.url} label="Invitation link" />
-          </div>
-        )}
-      </section>
-
-      {invites.isLoading && <Spinner />}
-      {invites.data && invites.data.length > 0 && (
-        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
-          {invites.data.map((i) => (
-            <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-48 flex-1">
-                <p className="font-semibold">{i.email ?? 'Any email'}</p>
-                <p className="text-sm text-muted">
-                  {i.role === 'admin' ? 'Administrator' : 'Teacher'} · by {i.createdBy ?? '—'} · {timeAgo(i.createdAt)}
-                </p>
-              </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-xs font-bold ${i.status === 'pending' ? 'bg-brand-soft text-brand-text' : i.status === 'used' ? 'bg-ok/10 text-ok' : 'bg-surface-2 text-muted'}`}
-              >
-                {status[i.status]}
-              </span>
-              {i.status === 'pending' && (
-                <Button variant="ghost" size="sm" onClick={() => revokeInvite.mutate(i.id)} aria-label={`Cancel invitation for ${i.email ?? 'any email'}`}>
-                  <X className="size-4" /> Cancel
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 // ---------------- Settings ----------------
 
 function Settings() {
@@ -446,7 +365,7 @@ function Settings() {
           {(
             [
               ['open', 'Anyone with the address', 'Teachers sign up by themselves. Good while your team is joining.'],
-              ['invite', 'Invited people only', 'New accounts need an invitation link or must be added by an administrator.'],
+              ['closed', 'Closed', 'Nobody can sign up. Administrators add accounts (People → Add a teacher).'],
             ] as const
           ).map(([value, title, hint]) => (
             <button
@@ -461,6 +380,26 @@ function Settings() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <label className={`flex items-start gap-3 ${d.email ? 'cursor-pointer' : 'opacity-70'}`}>
+          <input
+            type="checkbox"
+            className="mt-1 size-5 accent-[var(--color-brand)]"
+            disabled={!d.email}
+            checked={settings.isPending && settings.variables?.emailVerification !== undefined ? settings.variables.emailVerification : d.emailVerification && d.email}
+            onChange={(e) => settings.mutate({ emailVerification: e.target.checked })}
+          />
+          <span>
+            <span className="block font-semibold">Confirm email addresses at sign-up</span>
+            <span className="block text-sm text-muted">
+              {d.email
+                ? 'New teachers type a 6-digit code we email them before their account is created. Makes sure sharing and password emails reach the right person.'
+                : 'Needs email (SMTP) to be set up on the server. Until then, sign-up works without a code.'}
+            </span>
+          </span>
+        </label>
       </section>
 
       <section className="rounded-2xl border border-border bg-surface p-5">
@@ -614,8 +553,7 @@ const ACTIONS: Record<string, string> = {
   'admin.user_create': 'Added an account',
   'admin.user_update': 'Changed an account',
   'admin.password_reset_link': 'Made a password link',
-  'admin.invite': 'Invited someone',
-  'admin.invite_revoke': 'Cancelled an invitation',
+  'auth.signup_code_sent': 'Sign-up code sent',
   'admin.settings': 'Changed settings',
   'admin.taxonomy': 'Changed levels/skills',
 };

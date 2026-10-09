@@ -47,38 +47,41 @@ test.afterAll(async ({ browser }) => {
   });
 });
 
-test('admin: invite-only sign-up, invitation link, lock a teacher', async ({ page, browser }) => {
+test('admin: closed sign-up, add a teacher with a password link, lock them', async ({ page, browser }) => {
   test.setTimeout(90_000); // several browsers and sign-ups in one test
   await asAdmin(page);
   await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByRole('menuitem', { name: 'Administration' }).click();
   await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Invitations' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Settings' }).click();
-  await page.getByRole('radio', { name: /Invited people only/ }).click();
-  await expect(page.getByRole('radio', { name: /Invited people only/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: /Closed/ }).click();
+  await expect(page.getByRole('radio', { name: /Closed/ })).toHaveAttribute('aria-checked', 'true');
 
-  // Open sign-up is now refused…
   const stranger = await newContextPage(browser);
   await stranger.goto('/register');
-  await expect(stranger.getByRole('heading', { name: 'Sign-up is by invitation' })).toBeVisible();
+  await expect(stranger.getByRole('heading', { name: 'Sign-up is closed' })).toBeVisible();
 
-  // …but an invitation works.
-  await page.getByRole('tab', { name: 'Invitations' }).click();
-  await page.getByRole('button', { name: 'Create invitation' }).click();
-  const url = await page.getByLabel('Invitation link').inputValue();
+  // The administrator adds the account; the teacher chooses a password through the link.
+  await page.getByRole('tab', { name: 'People' }).click();
+  await page.getByRole('button', { name: 'Add a teacher' }).click();
+  const email = mail();
+  await page.getByLabel('Name', { exact: true }).fill('Added Teacher');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  const url = await page.getByLabel('Set-password link').inputValue();
+  await page.getByRole('button', { name: 'Done' }).click();
+
   const guest = await newContextPage(browser);
   await guest.goto(url);
-  await guest.getByLabel('Your name').fill('Invited Teacher');
-  const email = mail();
-  await guest.getByLabel('Email').fill(email);
-  await guest.getByLabel('Password').fill('e2e-password-123');
-  await guest.getByRole('button', { name: 'Create account' }).click();
+  await guest.getByLabel('New password').fill('e2e-password-123');
+  await guest.getByLabel('Repeat the password').fill('e2e-password-123');
+  await guest.getByRole('button', { name: 'Save password and sign in' }).click();
   await expect(guest.getByRole('heading', { name: 'My Library' })).toBeVisible();
 
   // Lock them: they are signed out immediately.
-  await page.getByRole('tab', { name: 'People' }).click();
-  await page.getByRole('button', { name: 'Actions for Invited Teacher' }).click();
+  await page.getByRole('button', { name: 'Actions for Added Teacher' }).click();
   await page.getByRole('menuitem', { name: 'Lock account' }).click();
   await expect(page.getByText('Locked')).toBeVisible();
   await guest.reload();
@@ -150,7 +153,7 @@ test('accessibility: sign-in pages and administration', async ({ page, browser }
     await scan(anon, path);
   }
   await asAdmin(page);
-  for (const tab of ['', 'people', 'invites', 'settings', 'activity']) {
+  for (const tab of ['', 'people', 'settings', 'activity']) {
     await page.goto(`/admin${tab ? `?tab=${tab}` : ''}`);
     await expect(page.getByRole('heading', { name: 'Administration' })).toBeVisible();
     await scan(page, `/admin ${tab || 'overview'}`);

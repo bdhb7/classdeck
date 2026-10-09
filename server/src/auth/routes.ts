@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { registrationMode } from '../lib/settings.js';
+import { emailVerificationActive, registrationMode } from '../lib/settings.js';
+import { checkCode, getPending, startSignup } from './signup.js';
 import { audit } from '../lib/audit.js';
 import { HttpError, badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { simpleEmail } from '../mail/mailer.js';
@@ -15,7 +16,7 @@ const email = z.string().trim().toLowerCase().email().max(200);
 export const password = z.string().min(8, 'Password must be at least 8 characters.').max(200);
 const name = z.string().trim().min(1, 'Please enter your name.').max(80);
 
-const registerBody = z.object({ email, password, name, inviteToken: z.string().max(100).optional() });
+const registerBody = z.object({ email, password, name });
 const loginBody = z.object({ email, password: z.string().min(1).max(200) });
 
 // Per-account lockout on top of the per-IP rate limit: 5 failures → 15 min cooldown.
@@ -29,37 +30,46 @@ export default async function authRoutes(app: FastifyInstance, ctx: Ctx) {
   const loginRateLimit = { rateLimit: { max: 20, timeWindow: '15 minutes' } };
   const strictRateLimit = { rateLimit: { max: 10, timeWindow: '15 minutes' } };
 
+  /**
+   * Sign-up. The first account (the administrator) is created at once. After that, when email
+   * confirmation is on, nothing is created yet: a 6-digit code is emailed and the account is made
+   * by /api/auth/register/verify.
+   */
   app.post('/api/auth/register', { config: loginRateLimit }, async (req, reply) => {
     const body = registerBody.parse(req.body);
     const isFirst = (db.prepare('SELECT COUNT(*) FROM users').pluck().get() as number) === 0;
-    // An invitation works whatever the sign-up mode is; it is single-use and may be tied to one email.
-    const invite = body.inviteToken ? findToken(ctx, body.inviteToken, 'invite') : null;
-    if (body.inviteToken && !invite) throw badRequest('This invitation has expired or was already used. Ask your administrator for a new one.', 'invite_invalid');
-    if (invite?.email && invite.email.toLowerCase() !== body.email) throw badRequest(`This invitation is for ${invite.email}.`, 'invite_email');
-    if (!isFirst && !invite && registrationMode(ctx) !== 'open') {
-      throw new HttpError(403, 'Sign-up is by invitation only. Please ask your administrator for an invitation link.', 'registration_closed');
+    if (!isFirst && registrationMode(ctx) !== 'open') {
+      throw new HttpError(403, 'Sign-up is closed. Please ask your administrator to create an account for you.', 'registration_closed');
     }
     if (emailTaken(ctx, body.email)) throw badRequest('An account with this email already exists.', 'email_taken');
-    // Claim the invitation atomically before the (slow) password hashing, so it can't be used twice.
-    if (invite && !db.prepare('UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL').run(Date.now(), invite.token_hash).changes) {
-      throw badRequest('This invitation was already used.', 'invite_invalid');
+    if (!isFirst && emailVerificationActive(ctx)) {
+      const r = startSignup(ctx, { email: body.email, name: body.name, passwordHash: await hashPassword(body.password), ip: req.ip });
+      audit(db, { action: 'auth.signup_code_sent', target: body.email, ip: req.ip });
+      return { verify: true, email: body.email, ...r };
     }
-    let id: string;
-    try {
-      id = await createUser(ctx, { email: body.email, name: body.name, password: body.password, role: isFirst ? 'admin' : (invite?.role ?? 'teacher'), ip: req.ip });
-    } catch (err) {
-      if (invite) db.prepare('UPDATE auth_tokens SET used_at = NULL WHERE token_hash = ?').run(invite.token_hash);
-      throw err;
-    }
+    const id = await createUser(ctx, { email: body.email, name: body.name, password: body.password, role: isFirst ? 'admin' : 'teacher', ip: req.ip });
     createSession(db, cfg, reply, req, id);
     return { ok: true };
   });
 
-  /** For the join page: is this invitation still valid, and for which email? */
-  app.get('/api/auth/invite/:token', { config: strictRateLimit }, async (req) => {
-    const t = findToken(ctx, (req.params as { token: string }).token, 'invite');
-    if (!t) throw notFound('This invitation has expired or was already used. Ask your administrator for a new one.');
-    return { email: t.email, role: t.role };
+  app.post('/api/auth/register/verify', { config: loginRateLimit }, async (req, reply) => {
+    const body = z.object({ email, code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6 digits from the email.') }).parse(req.body);
+    const p = checkCode(ctx, body.email, body.code);
+    // Someone may have created this account in the meantime (e.g. an administrator).
+    if (emailTaken(ctx, p.email)) throw badRequest('An account with this email already exists.', 'email_taken');
+    if (registrationMode(ctx) !== 'open') throw new HttpError(403, 'Sign-up is closed. Please ask your administrator to create an account for you.', 'registration_closed');
+    const id = await createUser(ctx, { email: p.email, name: p.name, passwordHash: p.password_hash, role: 'teacher', ip: req.ip, emailVerified: true });
+    createSession(db, cfg, reply, req, id);
+    return { ok: true };
+  });
+
+  app.post('/api/auth/register/resend', { config: loginRateLimit }, async (req) => {
+    const body = z.object({ email }).parse(req.body);
+    const p = getPending(ctx, body.email);
+    if (!p) throw badRequest('This sign-up has expired. Please fill in the form again.', 'signup_expired');
+    const r = startSignup(ctx, { email: p.email, name: p.name, passwordHash: p.password_hash, ip: req.ip });
+    audit(db, { action: 'auth.signup_code_sent', target: p.email, ip: req.ip, details: { resend: true } });
+    return { ok: true, ...r };
   });
 
   /** Always answers the same way, so it can't be used to find out which emails have accounts. */
@@ -96,7 +106,8 @@ export default async function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const t = findToken(ctx, body.token, 'reset');
     const u = t && (db.prepare("SELECT id FROM users WHERE id = ? AND status = 'active'").get(t.user_id) as { id: string } | undefined);
     if (!t || !u) throw badRequest('This link has expired or was already used. Ask for a new one.', 'reset_invalid');
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(body.password), u.id);
+    // The link arrived by email (or from an administrator), so the address is confirmed too.
+    db.prepare('UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?').run(await hashPassword(body.password), Date.now(), u.id);
     markTokenUsed(ctx, t.token_hash);
     destroyUserSessions(db, u.id);
     failures.clear();
@@ -197,6 +208,11 @@ export default async function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/api/auth/status', async () => {
     const userCount = db.prepare('SELECT COUNT(*) FROM users').pluck().get() as number;
     const mode = registrationMode(ctx);
-    return { needsSetup: userCount === 0, registrationOpen: userCount === 0 || mode === 'open', email: ctx.mailer.enabled };
+    return {
+      needsSetup: userCount === 0,
+      registrationOpen: userCount === 0 || mode === 'open',
+      email: ctx.mailer.enabled,
+      emailVerification: userCount > 0 && emailVerificationActive(ctx),
+    };
   });
 }

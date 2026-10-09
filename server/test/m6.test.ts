@@ -25,8 +25,6 @@ describe('admin access', () => {
       ['POST', '/api/admin/users', { email: mail(), name: 'x' }],
       ['PATCH', `/api/admin/users/${admin.id}`, { status: 'locked' }],
       ['POST', `/api/admin/users/${admin.id}/reset-link`, {}],
-      ['GET', '/api/admin/invites'],
-      ['POST', '/api/admin/invites', { role: 'admin' }],
       ['PUT', '/api/admin/settings', { registrationMode: 'open' }],
       ['PUT', '/api/admin/taxonomy', { levels: [], skills: [] }],
       ['GET', '/api/admin/audit'],
@@ -37,49 +35,28 @@ describe('admin access', () => {
   });
 });
 
-describe('registration and invitations', () => {
-  it('invite-only mode blocks open sign-up but accepts a valid invitation, once', async () => {
+describe('registration', () => {
+  it('closed mode blocks sign-up; administrators can still add accounts', async () => {
     const admin = await signUp('Admin');
-    await admin.req('PUT', '/api/admin/settings', { registrationMode: 'invite' });
+    await admin.req('PUT', '/api/admin/settings', { registrationMode: 'closed' });
     expect((await signUp('Random')).res.statusCode).toBe(403);
     expect((await new Client(t.app).req('GET', '/api/auth/status')).json().registrationOpen).toBe(false);
-
-    const { url } = (await admin.req('POST', '/api/admin/invites', { role: 'teacher' })).json();
-    expect(url).toMatch(new RegExp(`^${APP}/join/[A-Za-z0-9_-]{43}$`));
-    expect((await t.app.inject({ method: 'GET', url: `/api/auth/invite/${tokenOf(url)}` })).statusCode).toBe(200);
-    const invited = await signUp('Invited', mail(), { inviteToken: tokenOf(url) });
-    expect(invited.res.statusCode).toBe(200);
-    expect((await signUp('Second', mail(), { inviteToken: tokenOf(url) })).res.statusCode).toBe(400); // single use
-    expect((await admin.req('GET', '/api/admin/invites')).json().invites[0].status).toBe('used');
+    expect((await admin.req('POST', '/api/admin/users', { email: mail(), name: 'Added' })).statusCode).toBe(200);
+    await admin.req('PUT', '/api/admin/settings', { registrationMode: 'open' });
+    expect((await signUp('Now open')).res.statusCode).toBe(200);
   });
 
-  it('an invitation can be locked to one email and grant admin', async () => {
+  it('invitation links are gone', async () => {
     const admin = await signUp('Admin');
-    await admin.req('PUT', '/api/admin/settings', { registrationMode: 'invite' });
-    const to = mail();
-    const { url, emailed } = (await admin.req('POST', '/api/admin/invites', { email: to, role: 'admin' })).json();
-    expect(emailed).toBe(true);
-    expect(t.mailer.sent.at(-1)).toMatchObject({ to, subject: 'Admin invited you to ClassDeck' });
-    expect((await signUp('Wrong', mail(), { inviteToken: tokenOf(url) })).res.statusCode).toBe(400);
-    const ok = await signUp('Right', to, { inviteToken: tokenOf(url) });
-    expect((await ok.req('GET', '/api/auth/me')).json().user.role).toBe('admin');
+    expect((await admin.req('POST', '/api/admin/invites', {})).statusCode).toBe(404);
+    expect((await admin.req('GET', '/api/admin/invites')).statusCode).toBe(404);
+    expect((await admin.req('PUT', '/api/admin/settings', { registrationMode: 'invite' })).statusCode).toBe(400);
   });
 
-  it('expired and revoked invitations do not work', async () => {
+  it('stores only a hash of password-reset tokens', async () => {
     const admin = await signUp('Admin');
-    await admin.req('PUT', '/api/admin/settings', { registrationMode: 'invite' });
-    const a = tokenOf((await admin.req('POST', '/api/admin/invites', {})).json().url);
-    t.ctx.db.prepare("UPDATE auth_tokens SET expires_at = 1 WHERE kind = 'invite'").run();
-    expect((await signUp('X', mail(), { inviteToken: a })).res.statusCode).toBe(400);
-    const b = tokenOf((await admin.req('POST', '/api/admin/invites', {})).json().url);
-    const id = (await admin.req('GET', '/api/admin/invites')).json().invites[0].id;
-    await admin.req('DELETE', `/api/admin/invites/${id}`);
-    expect((await signUp('Y', mail(), { inviteToken: b })).res.statusCode).toBe(400);
-  });
-
-  it('stores only a hash of invitation and reset tokens', async () => {
-    const admin = await signUp('Admin');
-    const tok = tokenOf((await admin.req('POST', '/api/admin/invites', {})).json().url);
+    const teacher = await signUp('Teacher');
+    const tok = tokenOf((await admin.req('POST', `/api/admin/users/${teacher.id}/reset-link`, { sendEmail: false })).json().url);
     const dump = JSON.stringify(t.ctx.db.prepare('SELECT * FROM auth_tokens').all());
     expect(dump).not.toContain(tok);
   });

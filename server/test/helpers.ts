@@ -20,7 +20,7 @@ export const CONTENT = 'http://content.test';
 
 export async function setup(env: Record<string, string> = {}, opts: { logger?: Ctx['logger'] } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'classdeck-test-'));
-  const cfg = loadConfig({ NODE_ENV: 'test', APP_URL: APP, CONTENT_URL: CONTENT, DATA_DIR: dataDir, SEED_SAMPLES: 'false', ...env });
+  const cfg = loadConfig({ NODE_ENV: 'test', APP_URL: APP, CONTENT_URL: CONTENT, DATA_DIR: dataDir, SEED_SAMPLES: 'false', EMAIL_VERIFICATION: 'false', ...env });
   const mailer = new FakeMailer();
   const ctx = createContext(cfg, { logger: opts.logger ?? false, mailer });
   const app = await buildApp(ctx);

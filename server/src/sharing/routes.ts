@@ -27,7 +27,7 @@ export const publicLinkUrl = (ctx: Ctx, token: string) => `${ctx.cfg.appOrigin}/
 
 /** Hides public-link tokens in request logs (they are passwords for whoever holds the link). */
 export const redactTokens = (url: string) =>
-  url.replace(/\/(s|api\/public|join|reset|api\/auth\/invite|api\/auth\/reset)\/[A-Za-z0-9_-]{20,}/g, '/$1/[token]');
+  url.replace(/\/(s|api\/public|reset|api\/auth\/reset)\/[A-Za-z0-9_-]{20,}/g, '/$1/[token]');
 
 interface LinkRow {
   token: string;
@@ -95,7 +95,7 @@ export default async function sharingRoutes(app: FastifyInstance, ctx: Ctx) {
     const target = db.prepare("SELECT id, name, email FROM users WHERE email = ? AND status = 'active'").get(body.email) as
       | { id: string; name: string; email: string }
       | undefined;
-    if (!target) throw notFound('There is no ClassDeck account with this email. Ask them to sign up first, or ask your administrator to invite them.');
+    if (!target) throw notFound('There is no ClassDeck account with this email. Ask them to sign up first, or ask your administrator to add them.');
     if (target.id === u.id) throw badRequest('This is your own lesson.');
     const existed = db.prepare('SELECT 1 FROM lesson_shares WHERE lesson_id = ? AND user_id = ?').get(id, target.id);
     db.prepare(
