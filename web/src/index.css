@@ -1,11 +1,14 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/fredoka";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Semantic color tokens; components use these instead of raw palette colors so dark mode is one switch. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Rounded, friendly display face for the ClassDeck wordmark. */
+  --font-brand: "Fredoka Variable", "Inter Variable", ui-rounded, system-ui, sans-serif;
   /* Light pink theme. Brand is a deep pink so white text on buttons keeps WCAG AA contrast. */
   --color-bg: #fdf3f7;
   --color-surface: #ffffff;

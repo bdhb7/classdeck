@@ -77,8 +77,8 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           </section>
           <div className="p-6 sm:p-10">
             {/* On narrow screens the welcome panel is hidden; show the app name instead, as large as the title. */}
-            <p className="mb-4 text-2xl font-bold tracking-wide text-brand lg:hidden" aria-hidden>
-              CLASSDECK
+            <p className="mb-4 text-center font-brand text-3xl font-semibold text-brand lg:hidden" aria-hidden>
+              ClassDeck
             </p>
             <h1 className="text-2xl font-bold">{title}</h1>
             {subtitle && <p className="mt-1.5 text-muted">{subtitle}</p>}
