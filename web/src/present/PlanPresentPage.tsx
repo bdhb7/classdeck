@@ -114,7 +114,9 @@ export function PlaylistPresenter({ items, startIndex = 0, onExit, planId }: { i
       notesUrl={planId ? `/present/plan/${planId}/notes` : undefined}
       bottomBar={
         total > 1 ? (
-          <div className="flex items-center gap-3 bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-4 text-white">
+          <div className="bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-4 text-white">
+            {/* data-bar-row: the part that reveals the bar on hover (not the fade above it). */}
+            <div data-bar-row className="flex items-center gap-3">
             <button className={navBtn} onClick={prev} disabled={index === 0} aria-label="Previous lesson" title="Previous lesson (Shift+← or PageUp)">
               <ChevronLeft className="size-7" />
             </button>
@@ -143,6 +145,7 @@ export function PlaylistPresenter({ items, startIndex = 0, onExit, planId }: { i
             <button className={navBtn} onClick={next} disabled={index === total - 1} aria-label="Next lesson" title="Next lesson (Shift+→ or PageDown)">
               <ChevronRight className="size-7" />
             </button>
+            </div>
           </div>
         ) : undefined
       }

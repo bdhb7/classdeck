@@ -7,11 +7,10 @@ import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../comp
 import { readPref, writePref } from '../lib/storage';
 
 const IDLE_MS = 3000;
-// Toolbars appear only when the pointer reaches the top / bottom edge (like the browser's own
-// "exit full screen" button), and on start for a moment so people know they exist.
-const TOP_ZONE_PX = 96;
-const BOTTOM_ZONE_PX = 140;
-const EDGE_HIDE_MS = 900;
+// Toolbars appear only when the pointer touches the spot where the bar sits (like the browser's
+// own "exit full screen" button), and on start for a moment so people know they exist.
+const HIT_MARGIN_PX = 6;
+const EDGE_HIDE_MS = 700;
 const INTRO_MS = 2000;
 const TOUCH_SHOW_MS = 3000;
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -93,10 +92,20 @@ export function Presenter({
   const [showTop, setShowTop] = useState(true);
   const [showBottom, setShowBottom] = useState(true);
   const hideTimers = useRef<{ top?: number; bottom?: number }>({});
+  const topBar = useRef<HTMLDivElement>(null);
+  const bottomBar_ = useRef<HTMLDivElement>(null);
 
-  /** Shows a toolbar while the pointer is in its edge zone; hides it shortly after it leaves. */
-  const pointerAt = useCallback((y: number) => {
-    const zones = { top: y <= TOP_ZONE_PX, bottom: y >= window.innerHeight - BOTTOM_ZONE_PX } as const;
+  /** Is the point on the bar itself (the bars keep their layout while invisible)? */
+  const onBar = (el: HTMLElement | null | undefined, x: number, y: number) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return x >= r.left - HIT_MARGIN_PX && x <= r.right + HIT_MARGIN_PX && y >= r.top - HIT_MARGIN_PX && y <= r.bottom + HIT_MARGIN_PX;
+  };
+
+  /** Shows a toolbar while the pointer is on it; hides it shortly after the pointer leaves. */
+  const pointerAt = useCallback((x: number, y: number) => {
+    // For the bottom bar only its row of controls counts, not the fade above it.
+    const zones = { top: onBar(topBar.current, x, y), bottom: onBar(bottomBar_.current?.querySelector<HTMLElement>('[data-bar-row]'), x, y) } as const;
     for (const edge of ['top', 'bottom'] as const) {
       const set = edge === 'top' ? setShowTop : setShowBottom;
       if (zones[edge]) {
@@ -125,8 +134,8 @@ export function Presenter({
   }, []);
   useEffect(() => {
     showBriefly(INTRO_MS);
-    const onMove = (e: MouseEvent) => pointerAt(e.clientY);
-    const onDown = (e: PointerEvent) => (e.pointerType === 'touch' ? showBriefly(TOUCH_SHOW_MS) : pointerAt(e.clientY));
+    const onMove = (e: MouseEvent) => pointerAt(e.clientX, e.clientY);
+    const onDown = (e: PointerEvent) => (e.pointerType === 'touch' ? showBriefly(TOUCH_SHOW_MS) : pointerAt(e.clientX, e.clientY));
     window.addEventListener('mousemove', onMove);
     window.addEventListener('pointerdown', onDown);
     const timers = hideTimers.current;
@@ -253,12 +262,12 @@ export function Presenter({
     else if (m.type === 'activity') {
       wake();
       if (m.touch) showBriefly(TOUCH_SHOW_MS);
-      else if (typeof m.y === 'number') {
+      else if (typeof m.x === 'number' && typeof m.y === 'number') {
         // Lesson coordinates → screen coordinates (the iframe may be scaled for Fit/Fill/zoom).
         const el = frame.current?.iframe;
-        if (el && el.offsetHeight) {
+        if (el && el.offsetHeight && el.offsetWidth) {
           const r = el.getBoundingClientRect();
-          pointerAt(r.top + m.y * (r.height / el.offsetHeight));
+          pointerAt(r.left + m.x * (r.width / el.offsetWidth), r.top + m.y * (r.height / el.offsetHeight));
         }
       }
     }
@@ -271,6 +280,7 @@ export function Presenter({
       <LessonFrame key={src} ref={frame} src={src} title={title} mode={mode} zoom={zoom} onMessage={onMessage} className="size-full" />
 
       <div
+        ref={topBar}
         data-toolbar
         onMouseEnter={wake}
         onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
@@ -329,6 +339,7 @@ export function Presenter({
 
       {bottomBar && (
         <div
+          ref={bottomBar_}
           data-toolbar
           onMouseEnter={wake}
           onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
