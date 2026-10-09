@@ -3,6 +3,7 @@ import type { Ctx } from '../app.js';
 import type { SessionUser } from '../auth/sessions.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { mimeFor, type Manifest } from '../storage/blobs.js';
+import { schoolLibraryEnabled } from '../lib/settings.js';
 
 export type Access = 'view' | 'edit' | 'owner';
 export type DisplayMode = 'responsive' | 'fit' | 'fill';
@@ -22,6 +23,7 @@ export interface LessonRow {
   cover_custom: number;
   cover_version_id: string | null;
   folder_id: string | null;
+  school_shared_at: number | null;
 }
 
 /**
@@ -32,10 +34,30 @@ export function requireLessonAccess(ctx: Ctx, user: SessionUser, lessonId: strin
   const lesson = ctx.db
     .prepare(`SELECT * FROM lessons WHERE id = ? AND deleted_at IS ${opts.trashed ? 'NOT NULL' : 'NULL'}`)
     .get(lessonId) as LessonRow | undefined;
-  if (!lesson) throw notFound('Lesson not found.');
-  if (lesson.owner_id === user.id) return lesson;
-  void need;
-  throw notFound('Lesson not found.');
+  if (!lesson || !canAccessLesson(ctx, user, lesson, need)) throw notFound('Lesson not found.');
+  return lesson;
+}
+
+export type Permission = 'owner' | 'edit' | 'view';
+const RANK: Record<Permission, number> = { view: 1, edit: 2, owner: 3 };
+
+/**
+ * What this user may do with this lesson: owner > shared with them (edit/view) > published to the school
+ * library (view). null = no access. This is the only place the rule lives.
+ */
+export function lessonPermission(ctx: Ctx, user: SessionUser, lesson: Pick<LessonRow, 'id' | 'owner_id' | 'school_shared_at'>): Permission | null {
+  if (lesson.owner_id === user.id) return 'owner';
+  const share = ctx.db.prepare('SELECT permission FROM lesson_shares WHERE lesson_id = ? AND user_id = ?').pluck().get(lesson.id, user.id) as
+    | Permission
+    | undefined;
+  if (share) return share;
+  if (lesson.school_shared_at && schoolLibraryEnabled(ctx)) return 'view';
+  return null;
+}
+
+export function canAccessLesson(ctx: Ctx, user: SessionUser, lesson: Pick<LessonRow, 'id' | 'owner_id' | 'school_shared_at'>, need: Access): boolean {
+  const p = lessonPermission(ctx, user, lesson);
+  return p !== null && RANK[p] >= RANK[need];
 }
 
 const manifestSize = (m: Manifest) => Object.values(m.files).reduce((n, f) => n + f.s, 0);

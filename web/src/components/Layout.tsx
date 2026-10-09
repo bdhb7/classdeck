@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { LibraryBig, LogOut, Moon, Plus, Sun } from 'lucide-react';
+import { LibraryBig, ListVideo, LogOut, Moon, Plus, ShieldCheck, Sun, UserRound } from 'lucide-react';
 import { useAuthAction, useMe } from '../api/hooks';
 import { ButtonLink } from './ui';
+import { NotificationBell } from './NotificationBell';
+import { Avatar } from './Avatar';
+import { Menu } from './Menu';
 
 export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
       <img src="/favicon.svg" alt="" className="size-8" />
-      ClassDeck
+      <span className="max-sm:sr-only">ClassDeck</span>
     </Link>
   );
 }
@@ -48,34 +51,40 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4">
+        {/* Full width: brand and navigation hug the left edge, actions the right edge. */}
+        <div className="flex h-16 w-full items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Logo />
-          <nav className="ml-2 hidden items-center gap-1 sm:flex" aria-label="Main">
-            <NavLink to="/" end className={navCls}>
-              <LibraryBig className="size-5" /> My Library
+          <nav className="ml-1 flex items-center gap-1 sm:ml-2" aria-label="Main">
+            <NavLink to="/" end className={navCls} aria-label="My Library">
+              <LibraryBig className="size-5" /> <span className="max-md:hidden">My Library</span>
+            </NavLink>
+            <NavLink to="/plans" className={navCls} aria-label="Lesson plans">
+              <ListVideo className="size-5" /> <span className="max-md:hidden">Lesson plans</span>
             </NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <ButtonLink to="/new" className="max-sm:px-3" aria-label="New lesson">
               <Plus className="size-5" /> <span className="max-sm:hidden">New lesson</span>
             </ButtonLink>
+            <NotificationBell />
             <ThemeToggle />
-            <span className="hidden max-w-40 truncate px-2 text-sm text-muted md:block" title={me?.email}>
-              {me?.name}
-            </span>
-            <button
-              type="button"
-              onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
-              className="grid size-10 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-text"
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut className="size-5" />
-            </button>
+            {me && (
+              <Menu
+                label={`Account menu for ${me.name}`}
+                triggerClassName="grid size-10 place-items-center rounded-full hover:ring-3 hover:ring-brand/25"
+                trigger={<Avatar id={me.id} name={me.name} url={me.avatarUrl} size={32} />}
+                items={[
+                  { label: 'Your profile', icon: <UserRound className="size-4" />, onSelect: () => navigate('/profile') },
+                  ...(me.role === 'admin' ? [{ label: 'Administration', icon: <ShieldCheck className="size-4" />, onSelect: () => navigate('/admin') }] : []),
+                  { label: 'Sign out', icon: <LogOut className="size-4" />, onSelect: () => logout.mutate(undefined, { onSuccess: () => navigate('/login') }) },
+                ]}
+              />
+            )}
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+      {/* Pages that read best as a narrow column (profile, trash, plan editor) centre themselves. */}
+      <main className="w-full px-4 py-6 sm:px-6 sm:py-8">
         <Outlet />
       </main>
     </div>

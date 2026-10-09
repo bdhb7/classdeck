@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { cloneElement, forwardRef, isValidElement, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { Link, type LinkProps } from 'react-router';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -7,7 +7,7 @@ type Size = 'sm' | 'md' | 'lg';
 const base =
   'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap';
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover shadow-sm dark:text-[#0e1120]',
+  primary: 'bg-brand text-white hover:bg-brand-hover shadow-sm dark:text-[#2a1a24]',
   secondary: 'bg-surface text-text border border-border hover:bg-surface-2',
   ghost: 'text-muted hover:text-text hover:bg-surface-2',
   danger: 'bg-danger-soft text-danger hover:bg-danger hover:text-white',
@@ -29,14 +29,34 @@ export function ButtonLink({ variant, size, className = '', ...rest }: LinkProps
   return <Link className={btn(variant, size, className)} {...rest} />;
 }
 
+/**
+ * A labelled form control. The hint/error sits *outside* the <label> (so it isn't read as part of the
+ * field's name, and links in it stay clickable) and is tied to the control with aria-describedby.
+ */
 export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string; children: ReactNode }) {
+  const id = useId();
+  const describedBy = error || hint ? `${id}-desc` : undefined;
+  const control = isValidElement<{ 'aria-describedby'?: string; 'aria-invalid'?: boolean }>(children)
+    ? cloneElement(children, { 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })
+    : children;
   return (
-    <label className="block space-y-1.5">
-      <span className="block text-sm font-semibold">{label}</span>
-      {children}
-      {hint && !error && <span className="block text-sm text-muted">{hint}</span>}
-      {error && <span className="block text-sm text-danger">{error}</span>}
-    </label>
+    <div className="space-y-1.5">
+      <label className="block space-y-1.5">
+        <span className="block text-sm font-semibold">{label}</span>
+        {control}
+      </label>
+      {error ? (
+        <p id={describedBy} className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+      ) : (
+        hint && (
+          <p id={describedBy} className="text-sm text-muted">
+            {hint}
+          </p>
+        )
+      )}
+    </div>
   );
 }
 

@@ -13,7 +13,8 @@ export function collectGarbage(ctx: Ctx) {
     .prepare(
       `SELECT hash FROM blobs WHERE created_at < ? AND hash NOT IN (
          SELECT json_extract(f.value, '$.h') FROM lesson_versions v, json_each(v.manifest, '$.files') f
-         UNION SELECT cover_hash FROM lessons WHERE cover_hash IS NOT NULL)`,
+         UNION SELECT cover_hash FROM lessons WHERE cover_hash IS NOT NULL
+         UNION SELECT avatar_hash FROM users WHERE avatar_hash IS NOT NULL)`,
     )
     .pluck()
     .all(Date.now() - GRACE_MS) as string[];

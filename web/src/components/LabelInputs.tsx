@@ -16,7 +16,7 @@ export function ChipToggles({ label, options, value, onChange }: { label: string
               aria-pressed={on}
               onClick={() => onChange(on ? value.filter((v) => v !== o) : [...value, o])}
               className={`h-9 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
-                on ? 'border-brand bg-brand text-white dark:text-[#0e1120]' : 'border-border bg-surface text-text hover:bg-surface-2'
+                on ? 'border-brand bg-brand text-white dark:text-[#2a1a24]' : 'border-border bg-surface text-text hover:bg-surface-2'
               }`}
             >
               {o}

@@ -1,5 +1,10 @@
-# ---- build ----
+# Native modules (better-sqlite3, argon2) may need compiling during `npm ci`, so the install stages
+# have a C++ toolchain. The final image only receives the finished node_modules — no compiler inside.
+
+# ---- build: compile TypeScript and the web UI ----
 FROM node:22-bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
@@ -7,6 +12,16 @@ COPY web/package.json web/
 RUN npm ci
 COPY . .
 RUN npm run build
+
+# ---- deps: production dependencies of the server only ----
+FROM node:22-bookworm-slim AS deps
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+COPY web/package.json web/
+RUN npm ci --omit=dev --workspace server && npm cache clean --force
 
 # ---- runtime ----
 FROM node:22-bookworm-slim
@@ -16,10 +31,9 @@ ENV NODE_ENV=production \
     APP_PORT=3000 \
     CONTENT_PORT=3001
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json ./
 COPY server/package.json server/
-COPY web/package.json web/
-RUN npm ci --omit=dev --workspace server && npm cache clean --force
+COPY --from=deps /app/node_modules node_modules
 COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/server/seed server/seed
 COPY --from=build /app/web/dist web/dist

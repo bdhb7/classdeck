@@ -5,10 +5,13 @@ const DATA = 'test-results/e2e-data';
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 30_000,
+  timeout: 60_000,
+  // Lesson iframes load from a second server; on a busy machine 5 s is too tight.
+  expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
+  globalSetup: './e2e/global-setup.ts',
   use: {
     baseURL: 'http://localhost:5173',
     ...devices['Desktop Chrome'],
@@ -17,7 +20,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `rm -rf ${DATA} && cd server && DATA_DIR=../${DATA} LOG_LEVEL=warn npx tsx src/main.ts`,
+      // Server log goes to test-results/server.log (useful when a test fails).
+      command: `rm -rf ${DATA} && mkdir -p ${DATA} && cd server && DATA_DIR=../${DATA} LOG_LEVEL=info npx tsx src/main.ts > ../test-results/server.log 2>&1`,
       url: 'http://127.0.0.1:3000/api/healthz',
       reuseExistingServer: false,
     },

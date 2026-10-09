@@ -23,8 +23,12 @@ test('zip lesson: upload, assets load in the sandbox, junk is reported, a cover 
   await expect(frame.locator('h1')).toHaveCSS('color', 'rgb(3, 105, 161)');
   expect(await frame.locator('#dot').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
 
-  // The automatic cover replaces the "Creating a preview…" placeholder.
-  await expect(page.locator('aside img')).toBeVisible({ timeout: 15_000 });
+  // A cover is captured automatically from the first screen and shown on the library card.
+  await expect
+    .poll(async () => (await (await page.request.get('/api/lessons')).json()).lessons.find((l: { title: string }) => l.title === 'Weather Words')?.coverUrl, { timeout: 15_000 })
+    .toBeTruthy();
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Open Weather Words' }).locator('img')).toBeVisible();
 });
 
 test('editor autosaves a draft that can be restored after reload', async ({ page }) => {

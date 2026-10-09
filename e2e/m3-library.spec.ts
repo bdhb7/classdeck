@@ -64,7 +64,7 @@ test('duplicate, trash with undo, restore from trash, delete forever', async ({ 
   await page.getByRole('button', { name: 'More actions for Copy of Sample: Word Matching Game' }).click();
   await page.getByRole('menuitem', { name: 'Move to trash' }).click();
   await page.getByRole('link', { name: 'Trash' }).click();
-  await expect(page.getByText('Copy of Sample: Word Matching Game')).toBeVisible();
+  await expect(page.getByRole('listitem').getByText('Copy of Sample: Word Matching Game')).toBeVisible();
   await page.getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByText('The trash is empty.')).toBeVisible();
 

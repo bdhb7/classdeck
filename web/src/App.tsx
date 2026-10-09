@@ -2,13 +2,20 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { useMe } from './api/hooks';
 import { AppLayout } from './components/Layout';
 import { Alert, Spinner } from './components/ui';
-import { LoginPage, RegisterPage } from './routes/Auth';
+import { ForgotPage, JoinPage, LoginPage, RegisterPage, ResetPage } from './routes/Auth';
+import { AdminPage } from './routes/AdminPage';
+import { ProfilePage } from './routes/ProfilePage';
 import { LibraryPage } from './routes/Library';
 import { NewLessonPage } from './routes/NewLesson';
 import { EditLessonPage, LessonDetailPage } from './routes/LessonPages';
 import { PresentPage } from './present/PresentPage';
 import { HistoryPage } from './routes/HistoryPage';
 import { TrashPage } from './routes/TrashPage';
+import { PlansPage } from './routes/PlansPage';
+import { PlanPage } from './routes/PlanPage';
+import { PlanPresentPage } from './present/PlanPresentPage';
+import { NotesPage } from './present/NotesPage';
+import { PublicPage } from './present/PublicPage';
 
 function RequireAuth() {
   const { data: me, isLoading, error } = useMe();
@@ -25,8 +32,15 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/join/:token" element={<JoinPage />} />
+        <Route path="/forgot" element={<ForgotPage />} />
+        <Route path="/reset/:token" element={<ResetPage />} />
+        {/* Public, present-only links: no sign-in. */}
+        <Route path="/s/:token" element={<PublicPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/present/:id" element={<PresentPage />} />
+          <Route path="/present/plan/:id" element={<PlanPresentPage />} />
+          <Route path="/present/plan/:id/notes" element={<NotesPage />} />
           <Route element={<AppLayout />}>
             <Route index element={<LibraryPage />} />
             <Route path="/new" element={<NewLessonPage />} />
@@ -34,6 +48,10 @@ export function App() {
             <Route path="/lessons/:id/edit" element={<EditLessonPage />} />
             <Route path="/lessons/:id/history" element={<HistoryPage />} />
             <Route path="/trash" element={<TrashPage />} />
+            <Route path="/plans" element={<PlansPage />} />
+            <Route path="/plans/:id" element={<PlanPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/admin" element={<AdminPage />} />
             <Route path="*" element={<p className="py-16 text-center text-muted">Page not found.</p>} />
           </Route>
         </Route>

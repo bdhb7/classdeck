@@ -4,18 +4,30 @@ import path from 'node:path';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { loadConfig } from '../src/config.js';
 import { buildApp, buildContentServer, createContext, type Ctx } from '../src/app.js';
+import type { Mail, Mailer } from '../src/mail/mailer.js';
+
+/** Captures emails instead of sending them. */
+export class FakeMailer implements Mailer {
+  enabled = true;
+  sent: Mail[] = [];
+  send(m: Mail) {
+    this.sent.push(m);
+  }
+}
 
 export const APP = 'http://app.test';
 export const CONTENT = 'http://content.test';
 
-export async function setup(env: Record<string, string> = {}) {
+export async function setup(env: Record<string, string> = {}, opts: { logger?: Ctx['logger'] } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'classdeck-test-'));
   const cfg = loadConfig({ NODE_ENV: 'test', APP_URL: APP, CONTENT_URL: CONTENT, DATA_DIR: dataDir, SEED_SAMPLES: 'false', ...env });
-  const ctx = createContext(cfg, { logger: false });
+  const mailer = new FakeMailer();
+  const ctx = createContext(cfg, { logger: opts.logger ?? false, mailer });
   const app = await buildApp(ctx);
   const content = buildContentServer(ctx);
   return {
     ctx,
+    mailer,
     app,
     content,
     async close() {

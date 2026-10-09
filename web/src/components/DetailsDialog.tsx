@@ -51,7 +51,14 @@ export function DetailsDialog({ lesson, open, onClose }: { lesson: Lesson; open:
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={!v.title.trim() || save.isPending} onClick={() => save.mutate({ ...v, title: v.title.trim() }, { onSuccess: onClose })}>
+          <Button
+            disabled={!v.title.trim() || save.isPending}
+            onClick={() => {
+              // Folders belong to the owner; editors of a shared lesson don't send one.
+              const { folderId, ...rest } = { ...v, title: v.title.trim() };
+              save.mutate(lesson.permission === 'owner' ? { ...rest, folderId } : rest, { onSuccess: onClose });
+            }}
+          >
             {save.isPending ? 'Saving…' : 'Save details'}
           </Button>
         </>
@@ -68,12 +75,14 @@ export function DetailsDialog({ lesson, open, onClose }: { lesson: Lesson; open:
         <ChipToggles label="Level / class" options={cfg?.levels ?? []} value={v.levels} onChange={(levels) => setV({ ...v, levels })} />
         <ChipToggles label="Skills" options={cfg?.skills ?? []} value={v.skills} onChange={(skills) => setV({ ...v, skills })} />
         <TagInput value={v.tags} onChange={(t) => setV({ ...v, tags: t })} suggestions={(tags ?? []).map((t) => t.tag)} />
-        <div>
-          <label htmlFor="details-folder" className="mb-2 block text-sm font-semibold">
-            Folder
-          </label>
-          <FolderSelect id="details-folder" value={v.folderId} onChange={(folderId) => setV({ ...v, folderId })} />
-        </div>
+        {lesson.permission === 'owner' && (
+          <div>
+            <label htmlFor="details-folder" className="mb-2 block text-sm font-semibold">
+              Folder
+            </label>
+            <FolderSelect id="details-folder" value={v.folderId} onChange={(folderId) => setV({ ...v, folderId })} />
+          </div>
+        )}
       </div>
     </Dialog>
   );

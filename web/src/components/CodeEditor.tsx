@@ -15,6 +15,8 @@ export default function CodeEditor({ value, onChange, label }: { value: string; 
       EditorView.theme({
         '&': { height: '100%', fontSize: '13px' },
         '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', lineHeight: '1.55' },
+        // The default placeholder grey is too faint to read comfortably (WCAG contrast).
+        '.cm-placeholder': { color: 'var(--color-muted)' },
       }),
     ],
     [label],

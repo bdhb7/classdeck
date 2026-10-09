@@ -40,6 +40,49 @@ export interface User {
   email: string;
   name: string;
   role: 'admin' | 'teacher';
+  avatarUrl: string | null;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: 'admin' | 'teacher';
+  status: 'active' | 'locked';
+  quotaBytes: number;
+  usedBytes: number;
+  lessons: number;
+  createdAt: number;
+  lastLoginAt: number | null;
+  avatarUrl: string | null;
+}
+
+export interface Invite {
+  id: string;
+  email: string | null;
+  role: 'admin' | 'teacher';
+  createdBy: string | null;
+  createdAt: number;
+  expiresAt: number;
+  status: 'pending' | 'used' | 'expired';
+}
+
+export interface AuditEntry {
+  id: number;
+  at: number;
+  action: string;
+  target: string | null;
+  ip: string | null;
+  details: Record<string, unknown> | null;
+  actor_name: string | null;
+  actor_email: string | null;
+}
+
+export interface AdminSettings {
+  registrationMode: 'open' | 'invite';
+  schoolLibrary: boolean;
+  levels: string[];
+  skills: string[];
 }
 
 export interface Lesson {
@@ -56,6 +99,9 @@ export interface Lesson {
   tags: string[];
   favorite: boolean;
   folderId: string | null;
+  permission: 'owner' | 'edit' | 'view';
+  owner: { id: string; name: string } | null;
+  schoolShared: boolean;
 }
 
 export interface Folder {
@@ -65,12 +111,13 @@ export interface Folder {
   lessonCount: number;
 }
 
-export interface TrashedLesson extends Omit<Lesson, 'levels' | 'skills' | 'tags' | 'favorite' | 'folderId'> {
+export interface TrashedLesson extends Pick<Lesson, 'id' | 'title' | 'description' | 'displayMode' | 'createdAt' | 'updatedAt' | 'size' | 'coverUrl'> {
   deletedAt: number;
   purgeAt: number;
 }
 
 export interface LessonFilters {
+  scope?: 'mine' | 'shared' | 'school';
   q?: string;
   folder?: string;
   level?: string;
@@ -131,4 +178,70 @@ export interface ViewInfo {
   displayMode: DisplayMode;
   versionId: string;
   contentUrl: string;
+}
+
+export interface PlaylistSummary {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: number;
+  updatedAt: number;
+  itemCount: number;
+  covers: { lessonId: string; url: string | null }[];
+}
+
+export interface PlaylistItem {
+  id: string;
+  lessonId: string;
+  note: string;
+  status: 'ok' | 'trashed' | 'unavailable';
+  lesson: Lesson | null;
+}
+
+export interface PlaylistDetail {
+  playlist: Omit<PlaylistSummary, 'itemCount' | 'covers'>;
+  canEdit: boolean;
+  items: PlaylistItem[];
+}
+
+export interface PresentItem extends ViewInfo {
+  itemId: string;
+  lessonId: string;
+  note: string;
+}
+
+export interface PublicLink {
+  url: string;
+  createdAt: number;
+  expiresAt: number | null;
+}
+
+export interface SharePerson {
+  userId: string;
+  name: string;
+  email: string;
+  permission: 'view' | 'edit';
+  sharedAt: number;
+}
+
+export interface ShareInfo {
+  people: SharePerson[];
+  link: PublicLink | null;
+  schoolLibrary: boolean;
+  schoolShared: boolean;
+}
+
+export interface Notification {
+  id: string;
+  kind: 'lesson_shared' | string;
+  data: { lessonId?: string; title?: string; by?: string; permission?: string };
+  createdAt: number;
+  read: boolean;
+}
+
+export interface PublicView {
+  kind: 'lesson' | 'playlist';
+  title: string;
+  expiresAt: number | null;
+  items: (ViewInfo & { itemId: string; lessonId: string })[];
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Copy, FileUp, Folder as FolderIcon, History, ImagePlus, MonitorPlay, Pencil, RotateCcw, Star, Tags, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, ListPlus, Share2, Users, FileUp, Folder as FolderIcon, History, MonitorPlay, Pencil, Star, Tags, Trash2 } from 'lucide-react';
 import {
   useCoverActions,
   useDeleteLesson,
@@ -12,17 +12,20 @@ import {
   useUploadLesson,
   useViewInfo,
 } from '../api/hooks';
-import type { LessonInfo } from '../api/client';
 import { LessonEditor, DISPLAY_MODES } from '../components/LessonEditor';
 import { DetailsDialog } from '../components/DetailsDialog';
+import { AddToPlanDialog } from '../components/PlanDialogs';
+import { ShareDialog } from '../components/ShareDialog';
 import { useToast } from '../components/Toast';
 import { folderPath } from '../lib/folders';
 import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../components/LessonFrame';
 import { Alert, Button, ButtonLink, Segmented, Spinner } from '../components/ui';
-import { timeAgo, formatBytes, coverGradient } from '../lib/format';
+import { timeAgo, formatBytes } from '../lib/format';
 import { startPresenting } from '../present/start';
 
 const CAPTURE_DELAY_MS = 1800;
+// The 16:9 preview is as large as fits the window height (but at least 28rem wide).
+const PREVIEW_MAX = 'max(28rem, calc((100dvh - 24rem) * 16 / 9))';
 
 export function LessonDetailPage() {
   const { id = '' } = useParams();
@@ -39,6 +42,8 @@ export function LessonDetailPage() {
   const folders = useFolders();
   const toast = useToast();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [replaced, setReplaced] = useState<string[] | null>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const frame = useRef<LessonFrameHandle>(null);
@@ -63,7 +68,8 @@ export function LessonDetailPage() {
   };
 
   return (
-    <div className="space-y-5">
+    // Centred: on very wide screens the leftover space is split evenly on both sides.
+    <div className="mx-auto space-y-5" style={{ maxWidth: `calc(${PREVIEW_MAX} + 19.5rem)` }}>
       <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-text">
         <ArrowLeft className="size-4" /> My Library
       </Link>
@@ -94,6 +100,12 @@ export function LessonDetailPage() {
               </Link>
             )}
           </p>
+          {l.owner && (
+            <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-sm font-semibold text-brand-text">
+              <Users className="size-4" />
+              {l.schoolShared && l.permission === 'view' ? 'School library' : 'Shared'} by {l.owner.name} · you can {l.permission === 'edit' ? 'view and edit' : 'view'}
+            </p>
+          )}
           {(l.levels.length > 0 || l.skills.length > 0 || l.tags.length > 0) && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {[...l.levels, ...l.skills].map((x) => (
@@ -114,6 +126,11 @@ export function LessonDetailPage() {
           <Button size="lg" onClick={() => startPresenting(navigate, `/present/${id}`)}>
             <MonitorPlay className="size-5" /> Present
           </Button>
+          {info.isOwner && (
+            <Button size="lg" variant="secondary" onClick={() => setShareOpen(true)}>
+              <Share2 className="size-5" /> Share
+            </Button>
+          )}
           {info.canEdit && (
             <ButtonLink to={`/lessons/${id}/edit`} size="lg" variant="secondary">
               <Pencil className="size-5" /> Edit code
@@ -126,15 +143,50 @@ export function LessonDetailPage() {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm font-semibold text-muted">Display on screen:</span>
-            <Segmented label="Display mode" value={l.displayMode} onChange={(displayMode) => save.mutate({ displayMode })} options={DISPLAY_MODES} />
-          </div>
-          <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-border">
-            {view.data && (
-              <LessonFrame ref={frame} src={view.data.contentUrl} title={l.title} mode={l.displayMode} onMessage={onMessage} className="size-full" />
+            {info.canEdit ? (
+              <Segmented label="Display mode" value={l.displayMode} onChange={(displayMode) => save.mutate({ displayMode })} options={DISPLAY_MODES} />
+            ) : (
+              <span className="text-sm font-semibold">{DISPLAY_MODES.find((m) => m.value === l.displayMode)?.label}</span>
             )}
+          </div>
+          <div
+            className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-sm ring-1 ring-border"
+            // Keep the whole 16:9 preview on screen on wide monitors: limit its width by the available height.
+            style={{ maxWidth: PREVIEW_MAX }}
+          >
+            {view.data ? (
+              <LessonFrame ref={frame} src={view.data.contentUrl} title={l.title} mode={l.displayMode} onMessage={onMessage} className="size-full" />
+            ) : view.error ? (
+              <div className="grid size-full place-items-center p-6 text-center text-white">
+                <div className="space-y-3">
+                  <p>The preview couldn’t be loaded: {view.error.message}</p>
+                  <Button variant="secondary" size="sm" onClick={() => view.refetch()}>
+                    Try again
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
 
+        {!info.canEdit && (
+          <aside className="space-y-2">
+            <h2 className="text-sm font-semibold text-muted">Use this lesson</h2>
+            <Button
+              variant="secondary"
+              className="w-full justify-start"
+              disabled={actions.duplicate.isPending}
+              onClick={() => actions.duplicate.mutate(id, { onSuccess: (r) => (toast('Saved to your library'), navigate(`/lessons/${r.id}`)) })}
+            >
+              <Copy className="size-4.5" /> Save a copy to my library
+            </Button>
+            <Button variant="secondary" className="w-full justify-start" onClick={() => setPlanOpen(true)}>
+              <ListPlus className="size-4.5" /> Add to lesson plan
+            </Button>
+            {actions.duplicate.error && <Alert>{actions.duplicate.error.message}</Alert>}
+            <p className="pt-1 text-xs text-muted">A copy is yours to change; the original stays as it is.</p>
+          </aside>
+        )}
         {info.canEdit && (
           <aside className="space-y-5">
             <section className="space-y-2">
@@ -142,16 +194,18 @@ export function LessonDetailPage() {
               <Button variant="secondary" className="w-full justify-start" onClick={() => setDetailsOpen(true)}>
                 <Tags className="size-4.5" /> Edit details
               </Button>
+              <Button variant="secondary" className="w-full justify-start" onClick={() => setPlanOpen(true)}>
+                <ListPlus className="size-4.5" /> Add to lesson plan
+              </Button>
               <Button
                 variant="secondary"
                 className="w-full justify-start"
                 disabled={actions.duplicate.isPending}
                 onClick={() => actions.duplicate.mutate(id, { onSuccess: (r) => (toast('Copy created'), navigate(`/lessons/${r.id}`)) })}
               >
-                <Copy className="size-4.5" /> Duplicate
+                <Copy className="size-4.5" /> {info.isOwner ? 'Duplicate' : 'Save a copy to my library'}
               </Button>
             </section>
-            <CoverPanel info={info} actions={cover} />
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-muted">Content</h2>
               <ButtonLink to={`/lessons/${id}/history`} variant="secondary" className="w-full justify-start">
@@ -174,29 +228,32 @@ export function LessonDetailPage() {
               {replace.error && <Alert>{replace.error.message}</Alert>}
               <p className="text-xs text-muted">An .html file, or a .zip with index.html and its images, sounds and scripts.</p>
             </section>
+            {info.isOwner && (
+              <section className="border-t border-border pt-4">
+                <Button
+                  variant="danger"
+                  className="w-full justify-start"
+                  disabled={del.isPending}
+                  onClick={() =>
+                    del.mutate(id, {
+                      onSuccess: () => {
+                        toast(`“${l.title}” moved to the trash`, { label: 'Open trash', run: () => navigate('/trash') });
+                        navigate('/', { replace: true });
+                      },
+                    })
+                  }
+                >
+                  <Trash2 className="size-4.5" /> Move to trash
+                </Button>
+              </section>
+            )}
           </aside>
         )}
       </div>
 
-      {info.isOwner && (
-        <div className="border-t border-border pt-5">
-          <Button
-            variant="danger"
-            disabled={del.isPending}
-            onClick={() =>
-              del.mutate(id, {
-                onSuccess: () => {
-                  toast(`“${l.title}” moved to the trash`, { label: 'Open trash', run: () => navigate('/trash') });
-                  navigate('/', { replace: true });
-                },
-              })
-            }
-          >
-            <Trash2 className="size-4.5" /> Move to trash
-          </Button>
-        </div>
-      )}
       <DetailsDialog lesson={l} open={detailsOpen} onClose={() => setDetailsOpen(false)} />
+      <AddToPlanDialog lessonId={l.id} lessonTitle={l.title} open={planOpen} onClose={() => setPlanOpen(false)} />
+      {info.isOwner && <ShareDialog lessonId={l.id} title={l.title} open={shareOpen} onClose={() => setShareOpen(false)} />}
     </div>
   );
 }
@@ -207,47 +264,6 @@ function SkippedNotice({ files }: { files: string[] }) {
       Some files in the ZIP were left out because that type of file isn’t allowed: {files.slice(0, 5).join(', ')}
       {files.length > 5 && ` and ${files.length - 5} more`}.
     </Alert>
-  );
-}
-
-function CoverPanel({ info, actions }: { info: LessonInfo; actions: ReturnType<typeof useCoverActions> }) {
-  const input = useRef<HTMLInputElement>(null);
-  const l = info.lesson;
-  return (
-    <section className="space-y-2">
-      <h2 className="text-sm font-semibold text-muted">Cover image</h2>
-      <div className="aspect-video overflow-hidden rounded-xl ring-1 ring-border">
-        {l.coverUrl ? (
-          <img src={l.coverUrl} alt="" className="size-full object-cover" />
-        ) : (
-          <div className="grid size-full place-items-center p-3 text-center text-sm font-bold text-white" style={{ background: coverGradient(l.id) }}>
-            {info.coverNeedsCapture ? 'Creating a preview…' : l.title}
-          </div>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" onClick={() => input.current?.click()} disabled={actions.upload.isPending}>
-          <ImagePlus className="size-4" /> {actions.upload.isPending ? 'Uploading…' : 'Upload image'}
-        </Button>
-        {info.coverCustom && (
-          <Button size="sm" variant="ghost" onClick={() => actions.reset.mutate()} title="Go back to an automatic snapshot of the lesson">
-            <RotateCcw className="size-4" /> Use automatic
-          </Button>
-        )}
-      </div>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) actions.upload.mutate(f);
-        }}
-      />
-      {actions.upload.error && <Alert>{actions.upload.error.message}</Alert>}
-    </section>
   );
 }
 

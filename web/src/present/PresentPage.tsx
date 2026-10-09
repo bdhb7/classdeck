@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { Maximize, Minimize, Minus, Plus, X } from 'lucide-react';
+import { Maximize, Minimize, Minus, NotebookText, Plus, X } from 'lucide-react';
 import { useViewInfo } from '../api/hooks';
 import type { DisplayMode } from '../api/client';
 import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../components/LessonFrame';
@@ -45,7 +45,10 @@ export function Presenter({
   onExit,
   onKey,
   extraControls,
+  bottomBar,
+  notesUrl,
 }: {
+  /** Identifies the lesson for remembered display mode/zoom. Changing it (with src) switches lessons in place. */
   lessonKey: string;
   src: string;
   title: string;
@@ -54,18 +57,32 @@ export function Presenter({
   /** Gets keys the lesson did not handle (used by playlists for next/prev). Return true if consumed. */
   onKey?: (m: BridgeMessage) => boolean;
   extraControls?: React.ReactNode;
+  /** Shown at the bottom, hidden together with the toolbar. */
+  bottomBar?: React.ReactNode;
+  /** When set, the toolbar offers a presenter-notes window at this URL. */
+  notesUrl?: string;
 }) {
   const frame = useRef<LessonFrameHandle>(null);
-  const [mode, setMode] = useState<DisplayMode>(() => readPref(`mode.${lessonKey}`, defaultMode));
-  const [zoom, setZoom] = useState<number>(() => readPref(`zoom.${lessonKey}`, 1));
+  // Mode/zoom are remembered per lesson; deriving from lessonKey keeps them right when the lesson changes in place.
+  const [modeState, setModeState] = useState<{ key: string; mode: DisplayMode } | null>(null);
+  const [zoomState, setZoomState] = useState<{ key: string; zoom: number } | null>(null);
+  const mode = modeState?.key === lessonKey ? modeState.mode : readPref<DisplayMode>(`mode.${lessonKey}`, defaultMode);
+  const zoom = zoomState?.key === lessonKey ? zoomState.zoom : readPref<number>(`zoom.${lessonKey}`, 1);
+  const setMode = (m: DisplayMode) => {
+    writePref(`mode.${lessonKey}`, m);
+    setModeState({ key: lessonKey, mode: m });
+  };
+  const setZoom = (z: number) => {
+    writePref(`zoom.${lessonKey}`, z);
+    setZoomState({ key: lessonKey, zoom: z });
+  };
   const [idle, setIdle] = useState(false);
   const [isFs, setIsFs] = useState(() => Boolean(document.fullscreenElement));
   const [askFs, setAskFs] = useState(() => !document.fullscreenElement && Boolean(document.fullscreenEnabled));
   const wasFs = useRef(Boolean(document.fullscreenElement));
+  // Opening another window makes Chrome leave fullscreen; that must not end the presentation.
+  const leavingForWindow = useRef(false);
   const idleTimer = useRef<number | undefined>(undefined);
-
-  useEffect(() => writePref(`mode.${lessonKey}`, mode), [lessonKey, mode]);
-  useEffect(() => writePref(`zoom.${lessonKey}`, zoom), [lessonKey, zoom]);
 
   // --- auto-hide toolbar and cursor ---
   const wake = useCallback(() => {
@@ -93,6 +110,9 @@ export function Presenter({
       if (fs) {
         wasFs.current = true;
         setAskFs(false);
+      } else if (leavingForWindow.current) {
+        leavingForWindow.current = false;
+        setAskFs(true); // offer to go back to full screen
       } else if (wasFs.current) {
         onExit();
       }
@@ -109,6 +129,15 @@ export function Presenter({
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     }
     frame.current?.focus();
+  };
+
+  const openNotes = () => {
+    if (!notesUrl) return;
+    if (document.fullscreenElement) {
+      leavingForWindow.current = true;
+      setTimeout(() => (leavingForWindow.current = false), 3000);
+    }
+    window.open(notesUrl, 'classdeck-notes', 'popup,width=960,height=720');
   };
 
   // --- keep the screen awake (TVs and laptops dim otherwise) ---
@@ -136,16 +165,15 @@ export function Presenter({
   }, []);
 
   // --- keyboard ---
-  const zoomBy = (dir: 1 | -1) =>
-    setZoom((z) => {
-      const i = ZOOM_STEPS.findIndex((s) => s >= z - 0.001);
-      const next = ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, (i < 0 ? ZOOM_STEPS.length - 1 : i) + dir))];
-      return next;
-    });
+  const zoomBy = (dir: 1 | -1) => {
+    const i = ZOOM_STEPS.findIndex((s) => s >= zoom - 0.001);
+    setZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, (i < 0 ? ZOOM_STEPS.length - 1 : i) + dir))]);
+  };
 
   const handleKey = (m: BridgeMessage) => {
-    if (m.handled) return;
+    // onKey sees every key (with `handled`) so shortcuts like Shift+→ work even in lessons that use arrows.
     if (onKey?.(m)) return;
+    if (m.handled) return;
     if (m.key === 'Escape') onExit();
   };
 
@@ -175,7 +203,7 @@ export function Presenter({
   const tb = 'grid size-11 place-items-center rounded-xl text-white/90 hover:bg-white/15 hover:text-white';
   return (
     <div className={`fixed inset-0 bg-black ${idle ? 'cursor-none' : ''}`}>
-      <LessonFrame ref={frame} src={src} title={title} mode={mode} zoom={zoom} onMessage={onMessage} className="size-full" />
+      <LessonFrame key={src} ref={frame} src={src} title={title} mode={mode} zoom={zoom} onMessage={onMessage} className="size-full" />
 
       <div
         data-toolbar
@@ -219,6 +247,11 @@ export function Presenter({
         <button className={tb} onClick={() => zoomBy(1)} aria-label="Zoom in" title="Zoom in">
           <Plus className="size-5" />
         </button>
+        {notesUrl && (
+          <button className={tb} onClick={openNotes} aria-label="Open presenter notes in a new window" title="Presenter notes (new window)">
+            <NotebookText className="size-5" />
+          </button>
+        )}
         {document.fullscreenEnabled && (
           <button className={tb} onClick={toggleFs} aria-label={isFs ? 'Exit full screen' : 'Full screen'} title={isFs ? 'Exit full screen' : 'Full screen'}>
             {isFs ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
@@ -228,6 +261,17 @@ export function Presenter({
           <X className="size-5" />
         </button>
       </div>
+
+      {bottomBar && (
+        <div
+          data-toolbar
+          onMouseEnter={wake}
+          onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
+          className={`absolute inset-x-0 bottom-0 transition-opacity duration-300 ${idle ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+        >
+          {bottomBar}
+        </div>
+      )}
 
       {askFs && (
         <div className="absolute inset-0 grid place-items-center bg-black/60 backdrop-blur-sm">

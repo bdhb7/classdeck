@@ -1,0 +1,16 @@
+# Reverse proxy for docker compose's optional "caddy" profile.
+# Site addresses come from APP_URL / CONTENT_URL in .env. For https:// URLs Caddy obtains and renews
+# Let's Encrypt certificates automatically (ports 80 and 443 must be reachable from the Internet).
+
+{$APP_URL} {
+	encode zstd gzip
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy classdeck:3000
+}
+
+{$CONTENT_URL} {
+	encode zstd gzip
+	reverse_proxy classdeck:3001
+}
