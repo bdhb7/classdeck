@@ -305,12 +305,13 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
     return () => clearTimeout(t);
   }, [q, filters.q]);
 
-  const select = 'h-11 rounded-xl border border-border bg-surface px-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
+  const select = 'h-11 w-32 truncate rounded-xl border border-border bg-surface pr-7 pl-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
   const active = Boolean(filters.q || filters.level || filters.skill || filters.tag);
   return (
     // Search on the left (next to the sidebar); filters and sorting grouped on the right.
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <label className="relative w-full sm:w-96 xl:w-[28rem]">
+      {/* Compact controls so search, filters and sort fit on one row on HD and Full HD screens. */}
+      <label className="relative w-full sm:w-auto sm:min-w-56 sm:max-w-sm sm:flex-1">
         <span className="sr-only">Search lessons</span>
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted" />
         <Input type="search" placeholder="Search title, description, tags…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-11" />
@@ -341,7 +342,7 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
       )}
       <select
         aria-label="Sort"
-        className={select}
+        className={select.replace('w-32', 'w-44')}
         value={filters.sort ?? (filters.q ? 'relevance' : 'updated')}
         onChange={(e) => setParam('sort', e.target.value)}
       >
