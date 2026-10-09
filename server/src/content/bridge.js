@@ -51,12 +51,29 @@
     }, 0);
   });
 
+  // Pointer position (in this page's pixels) lets the presenter show its toolbars only when the
+  // pointer reaches the top or bottom edge of the screen, even while it is over the lesson.
+  // Throttled to one message per 60 ms, but the latest position is always sent once the pointer stops.
   var lastActivity = 0;
-  function activity() {
-    var now = Date.now();
-    if (now - lastActivity < 250) return;
-    lastActivity = now;
-    send({ type: 'activity' });
+  var trailing = null;
+  function activity(e) {
+    var touch = e.type === 'touchstart';
+    var p = touch && e.touches && e.touches[0] ? e.touches[0] : e;
+    var msg = { type: 'activity', x: p.clientX, y: p.clientY, touch: touch };
+    var wait = 60 - (Date.now() - lastActivity);
+    if (touch || wait <= 0) {
+      clearTimeout(trailing);
+      trailing = null;
+      lastActivity = Date.now();
+      send(msg);
+    } else {
+      clearTimeout(trailing);
+      trailing = setTimeout(function () {
+        trailing = null;
+        lastActivity = Date.now();
+        send(msg);
+      }, wait);
+    }
   }
   window.addEventListener('mousemove', activity, { passive: true });
   window.addEventListener('pointerdown', activity, { passive: true });
