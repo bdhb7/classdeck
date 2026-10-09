@@ -38,7 +38,7 @@ export function NotificationBell() {
       >
         <Bell className="size-5" />
         {unread > 0 && (
-          <span className="absolute top-1.5 right-1.5 grid min-w-4.5 place-items-center rounded-full bg-danger px-1 text-[0.6875rem] leading-4.5 font-bold text-white">
+          <span className="absolute top-1.5 right-1.5 grid min-w-4.5 place-items-center rounded-full bg-danger px-1 text-[11px] leading-4.5 font-bold text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
@@ -55,7 +55,7 @@ export function NotificationBell() {
                   onClick={() => setOpen(false)}
                   className={`block rounded-xl px-3 py-2.5 hover:bg-surface-2 ${n.read ? '' : 'bg-brand-soft/60'}`}
                 >
-                  <span className="block text-[0.9375rem]">
+                  <span className="block text-[15px]">
                     <b>{n.data.by}</b> shared <b>“{n.data.title}”</b> with you
                   </span>
                   <span className="text-xs text-muted">

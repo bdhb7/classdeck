@@ -42,7 +42,7 @@ export function ThemeToggle() {
 }
 
 const navCls = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-2 rounded-xl px-3 h-10 text-[0.9375rem] font-semibold ${isActive ? 'bg-brand-soft text-brand-text' : 'text-muted hover:text-text hover:bg-surface-2'}`;
+  `flex items-center gap-2 rounded-xl px-3 h-10 text-[15px] font-semibold ${isActive ? 'bg-brand-soft text-brand-text' : 'text-muted hover:text-text hover:bg-surface-2'}`;
 
 export function AppLayout() {
   const { data: me } = useMe();

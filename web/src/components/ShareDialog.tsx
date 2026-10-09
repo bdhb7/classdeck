@@ -5,7 +5,7 @@ import { useConfig, useLinkActions, usePlanLink, useShareActions, useShares } fr
 import { Dialog } from './Dialog';
 import { Alert, Button, Input, Spinner } from './ui';
 
-const selectCls = 'h-11 rounded-xl border border-border bg-surface px-3 text-[0.9375rem] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
+const selectCls = 'h-11 rounded-xl border border-border bg-surface px-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
 
 const EXPIRY = [
   { value: '', label: 'Never expires' },

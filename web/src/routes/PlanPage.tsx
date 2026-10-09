@@ -306,7 +306,7 @@ function NoteField({ initial, onSave, label }: { initial: string; onSave: (note:
         placeholder="Teacher notes: what to say, questions to ask, timing…"
         onChange={(e) => setText(e.target.value)}
         onBlur={() => save(text)}
-        className="min-h-11 text-[0.9375rem]"
+        className="min-h-11 text-[15px]"
       />
       <p className="mt-1 h-4 text-xs text-muted" aria-live="polite">
         {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'error' ? <span className="text-danger">Not saved — check your connection</span> : ''}
