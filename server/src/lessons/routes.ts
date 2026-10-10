@@ -5,6 +5,7 @@ import { audit } from '../lib/audit.js';
 import { badRequest, notFound, unauthorized } from '../lib/errors.js';
 import { issueContentToken } from '../content/token.js';
 import { readLessonZip } from '../storage/zip.js';
+import { ZipFile } from 'yazl';
 import { MAX_TAG_LENGTH, MAX_TAGS } from './taxonomy.js';
 import { taxonomy } from '../lib/settings.js';
 import { requireFolder, withLabels } from './library.js';
@@ -227,6 +228,27 @@ export default async function lessonRoutes(app: FastifyInstance, ctx: Ctx) {
     };
   });
 
+  // The lesson's current files as a .zip, folders included, ready to re-upload or keep as a backup.
+  app.get('/api/lessons/:id/download', async (req, reply) => {
+    const u = user(req);
+    const { id } = idParams.parse(req.params);
+    const lesson = requireLessonAccess(ctx, u, id, 'edit');
+    const manifest = currentManifest(ctx, lesson);
+    const zip = new ZipFile();
+    const mtime = new Date(lesson.updated_at);
+    for (const [path, f] of Object.entries(manifest.files).sort(([a], [b]) => a.localeCompare(b))) {
+      zip.addFile(ctx.blobs.pathFor(f.h), path, { mtime, compress: isCompressible(f.t) });
+    }
+    zip.end();
+    audit(db, { actorId: u.id, action: 'lesson.download', target: id, ip: req.ip });
+    const name = downloadName(lesson.title);
+    return reply
+      .type('application/zip')
+      .header('cache-control', 'no-store')
+      .header('content-disposition', `attachment; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`)
+      .send(zip.outputStream);
+  });
+
   app.get('/api/lessons/:id/view', async (req) => {
     const u = user(req);
     const { id } = idParams.parse(req.params);
@@ -430,4 +452,22 @@ export function viewInfo(ctx: Ctx, lesson: LessonRow) {
     versionId: lesson.current_version_id,
     contentUrl: contentUrl(ctx, lesson.current_version_id!),
   };
+}
+
+/** Images, audio and video are already compressed; deflating them again only costs time. */
+function isCompressible(mime: string) {
+  return !/^(image|audio|video|font)\//.test(mime) || mime === 'image/svg+xml';
+}
+
+/** A safe file name for the downloaded zip, based on the lesson title. */
+export function downloadName(title: string) {
+  const base = title
+    .normalize('NFC')
+    .replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[\s.]+|[\s.]+$/g, '')
+    .slice(0, 100)
+    .trim();
+  return `${base || 'lesson'}.zip`;
 }

@@ -56,6 +56,24 @@
     @apply bg-bg text-text font-sans antialiased;
     font-size: 16px;
   }
+  /* Tailwind v4 no longer gives buttons a pointer cursor: everything clickable shows the hand. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select:not(:disabled),
+  summary,
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='file']:not(:disabled),
+  input[type='color']:not(:disabled),
+  input[type='range']:not(:disabled),
+  label:has(> input[type='checkbox']:not(:disabled)),
+  label:has(> input[type='radio']:not(:disabled)) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
   :focus-visible {
     outline: 3px solid var(--color-brand);
     outline-offset: 2px;
