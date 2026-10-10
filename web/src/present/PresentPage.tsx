@@ -10,7 +10,10 @@ const IDLE_MS = 3000;
 // Toolbars appear only when the pointer touches the spot where the bar sits (like the browser's
 // own "exit full screen" button), and on start for a moment so people know they exist.
 const HIT_MARGIN_PX = 6;
-const EDGE_HIDE_MS = 700;
+// Top bar: the top edge of the right quarter of the screen. Bottom bar: the very bottom edge.
+const TOP_ZONE_WIDTH = 0.25;
+const BOTTOM_EDGE_PX = 12;
+const EDGE_HIDE_MS = 350;
 const INTRO_MS = 2000;
 const TOUCH_SHOW_MS = 3000;
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -94,6 +97,8 @@ export function Presenter({
   const hideTimers = useRef<{ top?: number; bottom?: number }>({});
   const topBar = useRef<HTMLDivElement>(null);
   const bottomBar_ = useRef<HTMLDivElement>(null);
+  const shown = useRef({ top: true, bottom: true });
+  shown.current = { top: showTop, bottom: showBottom };
 
   /** Is the point on the bar itself (the bars keep their layout while invisible)? */
   const onBar = (el: HTMLElement | null | undefined, x: number, y: number) => {
@@ -104,8 +109,13 @@ export function Presenter({
 
   /** Shows a toolbar while the pointer is on it; hides it shortly after the pointer leaves. */
   const pointerAt = useCallback((x: number, y: number) => {
-    // For the bottom bar only its row of controls counts, not the fade above it.
-    const zones = { top: onBar(topBar.current, x, y), bottom: onBar(bottomBar_.current?.querySelector<HTMLElement>('[data-bar-row]'), x, y) } as const;
+    // A bar appears when the pointer reaches its edge zone, and stays while the pointer is on it.
+    const topRect = topBar.current?.getBoundingClientRect();
+    const topBottom = Math.max(topRect ? topRect.bottom : 0, 48);
+    const zones = {
+      top: (x >= window.innerWidth * (1 - TOP_ZONE_WIDTH) && y <= topBottom) || (shown.current.top && onBar(topBar.current, x, y)),
+      bottom: y >= window.innerHeight - BOTTOM_EDGE_PX || (shown.current.bottom && onBar(bottomBar_.current?.querySelector<HTMLElement>('[data-bar-row]'), x, y)),
+    } as const;
     for (const edge of ['top', 'bottom'] as const) {
       const set = edge === 'top' ? setShowTop : setShowBottom;
       if (zones[edge]) {
@@ -284,7 +294,7 @@ export function Presenter({
         data-toolbar
         onMouseEnter={wake}
         onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
-        className={`absolute top-3 right-3 flex cursor-auto items-center gap-1 rounded-2xl bg-black/70 p-1.5 shadow-lg backdrop-blur transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 ${
+        className={`absolute top-3 right-3 flex cursor-auto items-center gap-1 rounded-2xl bg-black/70 p-1.5 shadow-lg backdrop-blur transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100 ${
           showTop ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
@@ -343,7 +353,7 @@ export function Presenter({
           data-toolbar
           onMouseEnter={wake}
           onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
-          className={`absolute inset-x-0 bottom-0 cursor-auto transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 ${
+          className={`absolute inset-x-0 bottom-0 cursor-auto transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100 ${
             showBottom ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >

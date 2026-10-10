@@ -102,7 +102,7 @@ export function PlaylistPresenter({ items, startIndex = 0, onExit, planId }: { i
   );
 
   const navBtn =
-    'grid size-12 place-items-center rounded-xl text-white/90 hover:bg-white/15 hover:text-white disabled:pointer-events-none disabled:opacity-30';
+    'grid size-8 place-items-center rounded-lg text-white/90 hover:bg-white/15 hover:text-white disabled:pointer-events-none disabled:opacity-30';
   return (
     <Presenter
       lessonKey={current.lessonId}
@@ -114,14 +114,14 @@ export function PlaylistPresenter({ items, startIndex = 0, onExit, planId }: { i
       notesUrl={planId ? `/present/plan/${planId}/notes` : undefined}
       bottomBar={
         total > 1 ? (
-          <div className="bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-4 text-white">
+          <div className="bg-gradient-to-t from-black/80 to-transparent px-3 pt-4 pb-2 text-white">
             {/* data-bar-row: the part that reveals the bar on hover (not the fade above it). */}
-            <div data-bar-row className="flex items-center gap-3">
+            <div data-bar-row className="flex items-center gap-2">
             <button className={navBtn} onClick={prev} disabled={index === 0} aria-label="Previous lesson" title="Previous lesson (Shift+← or PageUp)">
-              <ChevronLeft className="size-7" />
+              <ChevronLeft className="size-5" />
             </button>
             <div className="min-w-0 flex-1">
-              <div className="mb-2 flex items-baseline gap-3">
+              <div className="mb-1 flex items-baseline gap-2 text-sm">
                 <span className="font-bold tabular-nums">
                   {index + 1} / {total}
                 </span>
@@ -137,13 +137,13 @@ export function PlaylistPresenter({ items, startIndex = 0, onExit, planId }: { i
                     aria-label={`${i + 1}. ${it.title}`}
                     title={`${i + 1}. ${it.title}`}
                     onClick={() => go(i)}
-                    className={`h-2 flex-1 rounded-full transition-colors ${i === index ? 'bg-white' : i < index ? 'bg-white/60 hover:bg-white/80' : 'bg-white/25 hover:bg-white/45'}`}
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${i === index ? 'bg-white' : i < index ? 'bg-white/60 hover:bg-white/80' : 'bg-white/25 hover:bg-white/45'}`}
                   />
                 ))}
               </div>
             </div>
             <button className={navBtn} onClick={next} disabled={index === total - 1} aria-label="Next lesson" title="Next lesson (Shift+→ or PageDown)">
-              <ChevronRight className="size-7" />
+              <ChevronRight className="size-5" />
             </button>
             </div>
           </div>
