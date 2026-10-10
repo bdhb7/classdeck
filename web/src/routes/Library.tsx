@@ -40,7 +40,7 @@ import { folderTree } from '../lib/folders';
 import { startPresenting } from '../present/start';
 
 const SORTS = [
-  { value: 'updated', label: 'Recently edited' },
+  { value: 'updated', label: 'Recently' },
   { value: 'created', label: 'Newest first' },
   { value: 'title', label: 'Title A–Z' },
   { value: 'relevance', label: 'Best match' },
@@ -305,10 +305,14 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
     return () => clearTimeout(t);
   }, [q, filters.q]);
 
-  const select = 'h-11 w-32 truncate rounded-xl border border-border bg-surface pr-7 pl-3 text-[15px] focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none';
+  // All four selects share one width. On phones they split the row evenly and long labels end in "…".
+  const select =
+    'h-11 min-w-0 flex-1 truncate rounded-xl border border-border bg-surface pr-6 pl-2 text-sm focus:border-brand focus:ring-3 focus:ring-brand/20 focus:outline-none sm:w-32 sm:flex-none sm:pr-7 sm:pl-3 sm:text-[15px]';
   const active = Boolean(filters.q || filters.level || filters.skill || filters.tag);
   return (
     // Search on the left (next to the sidebar); filters and sorting grouped on the right.
+    // At most two rows: when space runs out the whole filter group moves under the search box,
+    // and it never wraps inside itself.
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {/* Compact controls so search, filters and sort fit on one row on HD and Full HD screens. */}
       <label className="relative w-full sm:w-auto sm:min-w-56 sm:max-w-sm sm:flex-1">
@@ -316,8 +320,8 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted" />
         <Input type="search" placeholder="Search title, description, tags…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-11" />
       </label>
-      <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
-      <ListFilter className="size-5 text-muted max-sm:hidden" aria-hidden />
+      <div className="flex w-full flex-nowrap items-center gap-1.5 sm:ml-auto sm:w-auto sm:justify-end sm:gap-2">
+      <ListFilter className="size-5 shrink-0 text-muted max-sm:hidden" aria-hidden />
       <select aria-label="Filter by level" className={select} value={filters.level ?? ''} onChange={(e) => setParam('level', e.target.value || undefined)}>
         <option value="">All levels</option>
         {cfg?.levels.map((l) => (
@@ -342,7 +346,7 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
       )}
       <select
         aria-label="Sort"
-        className={select.replace('w-32', 'w-44')}
+        className={select}
         value={filters.sort ?? (filters.q ? 'relevance' : 'updated')}
         onChange={(e) => setParam('sort', e.target.value)}
       >
@@ -353,15 +357,18 @@ function FilterBar({ filters, setParam, clear }: { filters: LessonFilters; setPa
         ))}
       </select>
       {active && (
-        <Button
-          variant="ghost"
+        <button
+          type="button"
           onClick={() => {
             setQ('');
             clear();
           }}
+          aria-label="Clear search and filters"
+          title="Clear search and filters"
+          className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-text"
         >
-          <X className="size-4" /> Clear
-        </Button>
+          <X className="size-5" />
+        </button>
       )}
       </div>
     </div>
