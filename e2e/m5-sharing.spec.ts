@@ -40,6 +40,14 @@ test('share with a colleague, who gets notified, sees it, and saves a copy', asy
   await lan.page.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(lan.page.getByText(nam.email, { exact: true })).toBeVisible();
 
+  // Once shared, the card gets its own Share button and the menu drops the item.
+  await lan.page.keyboard.press('Escape');
+  await expect(lan.page.getByRole('button', { name: 'Shared: 1 person. Manage sharing of Sample: Past Simple Quiz' })).toBeVisible();
+  await lan.page.getByRole('button', { name: 'More actions for Sample: Past Simple Quiz' }).click();
+  await expect(lan.page.getByRole('menuitem', { name: 'Edit details' })).toBeVisible();
+  await expect(lan.page.getByRole('menuitem', { name: 'Share…' })).toHaveCount(0);
+  await lan.page.keyboard.press('Escape');
+
   await nam.page.reload();
   await expect(nam.page.getByRole('button', { name: 'Notifications, 1 new' })).toBeVisible();
   await nam.page.getByRole('link', { name: 'Shared with me' }).click();

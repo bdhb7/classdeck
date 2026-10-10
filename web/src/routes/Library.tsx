@@ -490,7 +490,8 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
             items={
               isOwner
                 ? [
-                    { label: 'Share…', icon: <Share2 className="size-4" />, onSelect: () => setSharing(true) },
+                    // A shared lesson already has its own Share button on the card.
+                    ...(shared ? [] : [{ label: 'Share…', icon: <Share2 className="size-4" />, onSelect: () => setSharing(true) }]),
                     { label: 'Edit details', icon: <Tags className="size-4" />, onSelect: () => setDetails(true) },
                     { label: 'Add to lesson plan…', icon: <ListPlus className="size-4" />, onSelect: () => setPlanning(true) },
                     { label: 'Move to folder…', icon: <FolderInput className="size-4" />, onSelect: () => setMoving(true) },
