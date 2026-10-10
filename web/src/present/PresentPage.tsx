@@ -10,9 +10,10 @@ const IDLE_MS = 3000;
 // Toolbars appear only when the pointer touches the spot where the bar sits (like the browser's
 // own "exit full screen" button), and on start for a moment so people know they exist.
 const HIT_MARGIN_PX = 6;
-// Top bar: the top edge of the right quarter of the screen. Bottom bar: the very bottom edge.
+// Bars appear only when the pointer actually touches the screen edge (lessons often have their own
+// buttons near the corners): top bar = top edge of the right quarter, bottom bar = bottom edge.
 const TOP_ZONE_WIDTH = 0.25;
-const BOTTOM_EDGE_PX = 12;
+const EDGE_PX = 4;
 const EDGE_HIDE_MS = 350;
 const INTRO_MS = 2000;
 const TOUCH_SHOW_MS = 3000;
@@ -110,11 +111,9 @@ export function Presenter({
   /** Shows a toolbar while the pointer is on it; hides it shortly after the pointer leaves. */
   const pointerAt = useCallback((x: number, y: number) => {
     // A bar appears when the pointer reaches its edge zone, and stays while the pointer is on it.
-    const topRect = topBar.current?.getBoundingClientRect();
-    const topBottom = Math.max(topRect ? topRect.bottom : 0, 48);
     const zones = {
-      top: (x >= window.innerWidth * (1 - TOP_ZONE_WIDTH) && y <= topBottom) || (shown.current.top && onBar(topBar.current, x, y)),
-      bottom: y >= window.innerHeight - BOTTOM_EDGE_PX || (shown.current.bottom && onBar(bottomBar_.current?.querySelector<HTMLElement>('[data-bar-row]'), x, y)),
+      top: (x >= window.innerWidth * (1 - TOP_ZONE_WIDTH) && y <= EDGE_PX) || (shown.current.top && onBar(topBar.current, x, y)),
+      bottom: y >= window.innerHeight - 1 - EDGE_PX || (shown.current.bottom && onBar(bottomBar_.current?.querySelector<HTMLElement>('[data-bar-row]'), x, y)),
     } as const;
     for (const edge of ['top', 'bottom'] as const) {
       const set = edge === 'top' ? setShowTop : setShowBottom;
@@ -353,7 +352,7 @@ export function Presenter({
           data-toolbar
           onMouseEnter={wake}
           onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
-          className={`absolute inset-x-0 bottom-0 cursor-auto transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100 ${
+          className={`absolute bottom-3 left-1/2 w-[min(40rem,calc(100%-1.5rem))] -translate-x-1/2 cursor-auto transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100 ${
             showBottom ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >

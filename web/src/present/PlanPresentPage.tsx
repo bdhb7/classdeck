@@ -114,7 +114,7 @@ export function PlaylistPresenter({ items, startIndex = 0, onExit, planId }: { i
       notesUrl={planId ? `/present/plan/${planId}/notes` : undefined}
       bottomBar={
         total > 1 ? (
-          <div className="bg-gradient-to-t from-black/80 to-transparent px-3 pt-4 pb-2 text-white">
+          <div className="rounded-2xl bg-black/70 px-2 py-1.5 text-white shadow-lg backdrop-blur">
             {/* data-bar-row: the part that reveals the bar on hover (not the fade above it). */}
             <div data-bar-row className="flex items-center gap-2">
             <button className={navBtn} onClick={prev} disabled={index === 0} aria-label="Previous lesson" title="Previous lesson (Shift+← or PageUp)">
