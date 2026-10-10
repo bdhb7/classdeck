@@ -57,16 +57,6 @@ export interface AdminUser {
   avatarUrl: string | null;
 }
 
-export interface Invite {
-  id: string;
-  email: string | null;
-  role: 'admin' | 'teacher';
-  createdBy: string | null;
-  createdAt: number;
-  expiresAt: number;
-  status: 'pending' | 'used' | 'expired';
-}
-
 export interface AuditEntry {
   id: number;
   at: number;
@@ -79,7 +69,9 @@ export interface AuditEntry {
 }
 
 export interface AdminSettings {
-  registrationMode: 'open' | 'invite';
+  registrationMode: 'open' | 'closed';
+  emailVerification: boolean;
+  email: boolean;
   schoolLibrary: boolean;
   levels: string[];
   skills: string[];

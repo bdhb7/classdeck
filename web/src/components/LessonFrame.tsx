@@ -16,6 +16,10 @@ export interface BridgeMessage {
   handled?: boolean;
   nonce?: string;
   dataUrl?: string;
+  /** Pointer position inside the lesson (activity messages). */
+  x?: number;
+  y?: number;
+  touch?: boolean;
 }
 
 export interface LessonFrameHandle {

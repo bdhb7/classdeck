@@ -29,7 +29,9 @@ const schema = z.object({
   SESSION_SECRET: z.string().min(32).optional(),
   CONTENT_SIGNING_SECRET: z.string().min(32).optional(),
   TRUST_PROXY: z.string().default('false'),
+  // 'invite' is accepted for old .env files and means 'closed'.
   REGISTRATION_MODE: z.enum(['open', 'invite', 'closed']).default('open'),
+  EMAIL_VERIFICATION: z.enum(['true', 'false']).default('true'),
   CONTENT_CDN_ALLOWLIST: z.string().optional(),
   CONTENT_CONNECT_ALLOWLIST: z.string().optional(),
   MAX_UPLOAD_MB: z.coerce.number().positive().default(50),
@@ -46,6 +48,8 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+  // Tests only: write emails to this file (JSON lines) instead of sending them. Ignored in production.
+  MAIL_CAPTURE_FILE: z.string().optional(),
   LOG_LEVEL: z.string().default('info'),
 });
 
@@ -81,7 +85,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     contentSecret: e.CONTENT_SIGNING_SECRET ?? randomSecret(),
     secureCookies: appOrigin.startsWith('https://'),
     trustProxy,
-    registrationMode: e.REGISTRATION_MODE,
+    registrationMode: e.REGISTRATION_MODE === 'open' ? ('open' as const) : ('closed' as const),
+    emailVerification: e.EMAIL_VERIFICATION === 'true',
     cdnAllowlist: cdns,
     connectAllowlist: e.CONTENT_CONNECT_ALLOWLIST !== undefined ? csv(e.CONTENT_CONNECT_ALLOWLIST) : cdns,
     maxUploadBytes: e.MAX_UPLOAD_MB * 1024 * 1024,
@@ -92,6 +97,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     versionKeep: e.VERSION_KEEP,
     seedSamples: e.SEED_SAMPLES === 'true',
     schoolLibrary: e.SCHOOL_LIBRARY === 'true',
+    mailCaptureFile: isProd ? undefined : e.MAIL_CAPTURE_FILE,
     smtp: e.SMTP_HOST
       ? {
           host: e.SMTP_HOST,

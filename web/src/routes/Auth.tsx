@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { useAccountRecovery, useAuthAction, useAuthStatus, useInviteInfo, useMe, useResetInfo } from '../api/hooks';
+import { useAccountRecovery, useAuthAction, useAuthStatus, useMe, useResetInfo, useSignupCode } from '../api/hooks';
 import { Logo, ThemeToggle } from '../components/Layout';
 import { Alert, Button, Field, Input } from '../components/ui';
 import { ClipboardPaste, Heart, MonitorPlay, Share2 } from 'lucide-react';
@@ -146,14 +146,16 @@ export function RegisterPage() {
   const register = useAuthAction('register');
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
+  // Step 2 (when email confirmation is on): the address the code went to and when a new code may be asked for.
+  const [pending, setPending] = useState<{ email: string; resendAfter: number } | null>(null);
 
   if (me) return <Navigate to="/" replace />;
   const setup = status.data?.needsSetup;
 
   if (status.data && !status.data.registrationOpen) {
     return (
-      <AuthShell title="Sign-up is by invitation">
-        <p className="text-muted">Ask your administrator for an invitation link. It lets you create your account in a minute.</p>
+      <AuthShell title="Sign-up is closed">
+        <p className="text-muted">Ask your administrator to create an account for you. You’ll get an email with a link to choose your password.</p>
         <Link to="/login" className="mt-6 inline-block font-semibold text-brand hover:underline">
           Back to sign in
         </Link>
@@ -161,9 +163,19 @@ export function RegisterPage() {
     );
   }
 
+  if (pending) {
+    return <VerifyEmailStep email={pending.email} resendAfter={pending.resendAfter} onBack={() => setPending(null)} />;
+  }
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    register.mutate(form, { onSuccess: () => navigate('/') });
+    register.mutate(form, {
+      onSuccess: (r) => {
+        const res = r as { verify?: boolean; email?: string; resendAfter?: number };
+        if (res.verify) setPending({ email: res.email!, resendAfter: res.resendAfter! });
+        else navigate('/');
+      },
+    });
   };
 
   return (
@@ -176,7 +188,7 @@ export function RegisterPage() {
         <Field label="Your name">
           <Input autoComplete="name" required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus />
         </Field>
-        <Field label="Email">
+        <Field label="Email" hint={!setup && status.data?.emailVerification ? 'We’ll send a 6-digit code to this address to confirm it.' : undefined}>
           <Input type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </Field>
         <Field label="Password" hint="At least 8 characters.">
@@ -205,53 +217,80 @@ export function RegisterPage() {
   );
 }
 
-export function JoinPage() {
-  const { token = '' } = useParams();
-  const invite = useInviteInfo(token);
-  const register = useAuthAction('register');
+/** Sign-up step 2: type (or paste) the 6-digit code from the email. */
+function VerifyEmailStep({ email, resendAfter, onBack }: { email: string; resendAfter: number; onBack: () => void }) {
+  const { verify, resend } = useSignupCode();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const lockedEmail = invite.data?.email ?? null;
+  const [code, setCode] = useState('');
+  const [nextResend, setNextResend] = useState(resendAfter);
+  const [now, setNow] = useState(() => Date.now());
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const wait = Math.max(0, Math.ceil((nextResend - now) / 1000));
 
-  if (invite.error) {
-    return (
-      <AuthShell title="This invitation can’t be used">
-        <Alert>{invite.error.message}</Alert>
-        <Link to="/login" className="mt-6 inline-block font-semibold text-brand hover:underline">
-          Go to sign in
-        </Link>
-      </AuthShell>
-    );
-  }
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    register.mutate({ ...form, email: lockedEmail ?? form.email, inviteToken: token }, { onSuccess: () => navigate('/', { replace: true }) });
+  const submit = (value: string) => {
+    if (value.length === 6 && !verify.isPending) verify.mutate({ email, code: value }, { onSuccess: () => navigate('/', { replace: true }) });
   };
+
   return (
-    <AuthShell title="Join ClassDeck" subtitle="You’ve been invited. Create your account to start.">
-      <form onSubmit={submit} className="space-y-4">
-        {register.error && <Alert>{register.error.message}</Alert>}
-        <Field label="Your name">
-          <Input autoComplete="name" required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus />
-        </Field>
-        <Field label="Email" hint={lockedEmail ? 'This invitation is for this address.' : undefined}>
+    <AuthShell title="Check your email" subtitle={`We sent a 6-digit code to ${email}.`}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(code);
+        }}
+        className="space-y-4"
+      >
+        {verify.error && <Alert>{verify.error.message}</Alert>}
+        {resent && !verify.error && <Alert kind="info">A new code is on its way.</Alert>}
+        {resend.error && <Alert>{resend.error.message}</Alert>}
+        <Field label="Verification code" hint="The code works for 10 minutes. Can’t find the email? Look in your spam folder.">
           <Input
-            type="email"
-            autoComplete="email"
+            autoFocus
             required
-            readOnly={Boolean(lockedEmail)}
-            value={lockedEmail ?? form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            className={lockedEmail ? 'bg-surface-2' : ''}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            // No maxLength: it would cut a pasted "Your code: 123 456" before the digits are picked out.
+            value={code}
+            onChange={(e) => {
+              // Accept pasted text like "Code: 123 456" and send it as soon as 6 digits are in.
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+              setCode(digits);
+              if (digits.length === 6) submit(digits);
+            }}
+            placeholder="••••••"
+            className="!h-16 text-center font-mono !text-3xl tracking-[0.5em]"
           />
         </Field>
-        <Field label="Password" hint="At least 8 characters.">
-          <Input type="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        </Field>
-        <Button type="submit" size="lg" className="w-full" disabled={register.isPending || invite.isLoading}>
-          {register.isPending ? 'Creating…' : 'Create account'}
+        <Button type="submit" size="lg" className="w-full" disabled={code.length !== 6 || verify.isPending}>
+          {verify.isPending ? 'Checking…' : 'Confirm and create account'}
         </Button>
       </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <button
+          type="button"
+          disabled={wait > 0 || resend.isPending}
+          onClick={() =>
+            resend.mutate(email, {
+              onSuccess: (r) => {
+                setNextResend(r.resendAfter);
+                setResent(true);
+                setCode('');
+                verify.reset();
+              },
+            })
+          }
+          className="font-semibold text-brand hover:underline disabled:text-muted disabled:no-underline"
+        >
+          {wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}
+        </button>
+        <button type="button" onClick={onBack} className="font-semibold text-muted hover:text-text">
+          Use a different email
+        </button>
+      </div>
     </AuthShell>
   );
 }

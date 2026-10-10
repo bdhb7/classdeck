@@ -8,7 +8,7 @@ The library has folders (two levels), levels/classes (A1–C2, Pre-IELTS, IELTS,
 
 **Sharing:** share a lesson with colleagues by email (*can view* / *can edit*; they get an in-app notification and an email), publish it to the **school library**, or create a **public link** that anyone can present without an account (optional expiry; turning it off or making a new link stops the old one at once). Recipients can "Save a copy" to change it freely. Lesson plans can have a public link too (teacher notes are never shown).
 
-**Administration** (`/admin`, for administrators): choose who can sign up (anyone / invited people only), send invitation links, add accounts, lock/unlock, change roles and storage limits, send a "set a new password" link, turn the school library on/off, edit the level/class and skill lists, and read the activity log. Administrators never see passwords. Teachers manage their name, photo and password at `/profile`, and can reset a forgotten password by email.
+**Administration** (`/admin`, for administrators): choose who can sign up (anyone, or closed so only administrators add accounts), require new teachers to confirm their email with a 6-digit code, add accounts, lock/unlock, change roles and storage limits, send a "set a new password" link, turn the school library on/off, edit the level/class and skill lists, and read the activity log. Administrators never see passwords. Teachers manage their name, photo and password at `/profile`, and can reset a forgotten password by email.
 
 **Lesson plans** put lessons in order for one class (drag to reorder, a private note per lesson) and present them back to back. While presenting a plan: arrow keys and Space go to the lesson; **PageDown/PageUp** (what most presentation clickers send) switch lessons when the lesson doesn't use them; **Shift+→/←** always switch. "Presenter notes" opens a separate window that follows the presentation and can control it — put it on the laptop screen with the TV as an extended display.
 
@@ -74,7 +74,8 @@ All settings are environment variables (see [.env.example](.env.example)).
 | `APP_PORT` / `CONTENT_PORT` | `3000` / `3001` | Listening ports |
 | `DATA_DIR` | `./data` | Where the database and files are stored |
 | `TRUST_PROXY` | `false` | `true` behind a reverse proxy (correct client IPs for rate limiting and logs) |
-| `REGISTRATION_MODE` | `open` | Initial sign-up mode (`open` or `invite`); afterwards change it in Administration → Settings |
+| `REGISTRATION_MODE` | `open` | Initial sign-up mode (`open` or `closed`); afterwards change it in Administration → Settings |
+| `EMAIL_VERIFICATION` | `true` | Initial value: new sign-ups confirm their email with a 6-digit code (only when SMTP is set up); afterwards change it in Administration → Settings |
 | `CONTENT_CDN_ALLOWLIST` | jsDelivr, cdnjs, unpkg, Google Fonts, Tailwind CDN, jQuery CDN | Hosts lessons may load CSS/JS/fonts/images from |
 | `CONTENT_CONNECT_ALLOWLIST` | same as CDN list | Hosts lessons may `fetch()` from |
 | `MAX_HTML_MB` / `MAX_UPLOAD_MB` | `10` / `50` | Max size of one HTML lesson / of an uploaded file (.zip) |

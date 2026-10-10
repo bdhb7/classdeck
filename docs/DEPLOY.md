@@ -30,7 +30,7 @@ The second hostname is what keeps lesson JavaScript away from teachers' sessions
    SESSION_SECRET=<openssl rand -base64 48>
    CONTENT_SIGNING_SECRET=<openssl rand -base64 48>
    TRUST_PROXY=true
-   REGISTRATION_MODE=open      # switch to "invite" once your teachers have joined
+   REGISTRATION_MODE=open      # switch to "closed" in Administration → Settings once your teachers have joined
    ```
 
 4. Start it:
@@ -166,8 +166,8 @@ On the **SSL** tab of each: request a Let's Encrypt certificate, enable *Force S
 ## 3. First steps as administrator
 
 1. Sign up first — that account is the administrator. Open the account menu (your initials, top right) → **Administration**.
-2. **Settings → Who can create an account?** Leave "Anyone with the address" while your teachers join, then switch to **Invited people only**.
-3. **Invitations**: create a link (optionally for one email address) and send it, or **People → Add a teacher**. Without SMTP, copy the links and send them via Zalo/Teams/email yourself.
+2. **Settings → Who can create an account?** Leave "Anyone with the address" while your teachers join (with SMTP set up, they confirm their email with a 6-digit code), then switch to **Closed**.
+3. **People → Add a teacher** for anyone who should join while sign-up is closed: they get an email with a link to choose their password (without SMTP, copy the link and send it yourself via Zalo/Teams/email).
 4. **Settings → Levels / classes and skills**: adapt the labels to your school. Renaming a label relabels every lesson that has it.
 5. **People**: adjust storage limits if needed (default 1 GB each).
 

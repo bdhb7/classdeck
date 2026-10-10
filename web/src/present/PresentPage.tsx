@@ -7,6 +7,12 @@ import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../comp
 import { readPref, writePref } from '../lib/storage';
 
 const IDLE_MS = 3000;
+// Toolbars appear only when the pointer touches the spot where the bar sits (like the browser's
+// own "exit full screen" button), and on start for a moment so people know they exist.
+const HIT_MARGIN_PX = 6;
+const EDGE_HIDE_MS = 700;
+const INTRO_MS = 2000;
+const TOUCH_SHOW_MS = 3000;
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
 export function PresentPage() {
@@ -83,6 +89,63 @@ export function Presenter({
   // Opening another window makes Chrome leave fullscreen; that must not end the presentation.
   const leavingForWindow = useRef(false);
   const idleTimer = useRef<number | undefined>(undefined);
+  const [showTop, setShowTop] = useState(true);
+  const [showBottom, setShowBottom] = useState(true);
+  const hideTimers = useRef<{ top?: number; bottom?: number }>({});
+  const topBar = useRef<HTMLDivElement>(null);
+  const bottomBar_ = useRef<HTMLDivElement>(null);
+
+  /** Is the point on the bar itself (the bars keep their layout while invisible)? */
+  const onBar = (el: HTMLElement | null | undefined, x: number, y: number) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return x >= r.left - HIT_MARGIN_PX && x <= r.right + HIT_MARGIN_PX && y >= r.top - HIT_MARGIN_PX && y <= r.bottom + HIT_MARGIN_PX;
+  };
+
+  /** Shows a toolbar while the pointer is on it; hides it shortly after the pointer leaves. */
+  const pointerAt = useCallback((x: number, y: number) => {
+    // For the bottom bar only its row of controls counts, not the fade above it.
+    const zones = { top: onBar(topBar.current, x, y), bottom: onBar(bottomBar_.current?.querySelector<HTMLElement>('[data-bar-row]'), x, y) } as const;
+    for (const edge of ['top', 'bottom'] as const) {
+      const set = edge === 'top' ? setShowTop : setShowBottom;
+      if (zones[edge]) {
+        window.clearTimeout(hideTimers.current[edge]);
+        hideTimers.current[edge] = undefined;
+        set(true);
+      } else if (hideTimers.current[edge] === undefined) {
+        hideTimers.current[edge] = window.setTimeout(() => {
+          set(false);
+          hideTimers.current[edge] = undefined;
+        }, EDGE_HIDE_MS);
+      }
+    }
+  }, []);
+  /** Touch screens have no hover: a tap shows both bars for a few seconds. */
+  const showBriefly = useCallback((ms: number) => {
+    setShowTop(true);
+    setShowBottom(true);
+    for (const edge of ['top', 'bottom'] as const) {
+      window.clearTimeout(hideTimers.current[edge]);
+      hideTimers.current[edge] = window.setTimeout(() => {
+        (edge === 'top' ? setShowTop : setShowBottom)(false);
+        hideTimers.current[edge] = undefined;
+      }, ms);
+    }
+  }, []);
+  useEffect(() => {
+    showBriefly(INTRO_MS);
+    const onMove = (e: MouseEvent) => pointerAt(e.clientX, e.clientY);
+    const onDown = (e: PointerEvent) => (e.pointerType === 'touch' ? showBriefly(TOUCH_SHOW_MS) : pointerAt(e.clientX, e.clientY));
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('pointerdown', onDown);
+    const timers = hideTimers.current;
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      window.clearTimeout(timers.top);
+      window.clearTimeout(timers.bottom);
+    };
+  }, [pointerAt, showBriefly]);
 
   // --- auto-hide toolbar and cursor ---
   const wake = useCallback(() => {
@@ -196,7 +259,18 @@ export function Presenter({
 
   const onMessage = (m: BridgeMessage) => {
     if (m.type === 'ready') frame.current?.focus();
-    else if (m.type === 'activity') wake();
+    else if (m.type === 'activity') {
+      wake();
+      if (m.touch) showBriefly(TOUCH_SHOW_MS);
+      else if (typeof m.x === 'number' && typeof m.y === 'number') {
+        // Lesson coordinates → screen coordinates (the iframe may be scaled for Fit/Fill/zoom).
+        const el = frame.current?.iframe;
+        if (el && el.offsetHeight && el.offsetWidth) {
+          const r = el.getBoundingClientRect();
+          pointerAt(r.left + m.x * (r.width / el.offsetWidth), r.top + m.y * (r.height / el.offsetHeight));
+        }
+      }
+    }
     else if (m.type === 'key') handleKey(m);
   };
 
@@ -206,11 +280,12 @@ export function Presenter({
       <LessonFrame key={src} ref={frame} src={src} title={title} mode={mode} zoom={zoom} onMessage={onMessage} className="size-full" />
 
       <div
+        ref={topBar}
         data-toolbar
         onMouseEnter={wake}
         onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
-        className={`absolute top-3 right-3 flex items-center gap-1 rounded-2xl bg-black/70 p-1.5 shadow-lg backdrop-blur transition-opacity duration-300 ${
-          idle ? 'pointer-events-none opacity-0' : 'opacity-100'
+        className={`absolute top-3 right-3 flex cursor-auto items-center gap-1 rounded-2xl bg-black/70 p-1.5 shadow-lg backdrop-blur transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 ${
+          showTop ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
         {extraControls}
@@ -264,10 +339,13 @@ export function Presenter({
 
       {bottomBar && (
         <div
+          ref={bottomBar_}
           data-toolbar
           onMouseEnter={wake}
           onMouseUp={() => setTimeout(() => frame.current?.focus(), 0)}
-          className={`absolute inset-x-0 bottom-0 transition-opacity duration-300 ${idle ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+          className={`absolute inset-x-0 bottom-0 cursor-auto transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 ${
+            showBottom ? 'opacity-100' : 'pointer-events-none opacity-0'
+          }`}
         >
           {bottomBar}
         </div>

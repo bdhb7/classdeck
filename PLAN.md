@@ -83,9 +83,8 @@ Cập nhật: 2026-10-08 (xong MVP — M1 đến M6)
 - [x] Test: 80 test API (+ ma trận quyền owner/edit/view/none, link hết hạn/thu hồi/tạo lại/chủ bị khóa/bài trong thùng rác, thư viện chung bật/tắt, email & escape, favorites, log không lộ token) + 11 E2E
 
 ### ✅ M6 — Quản trị, hồ sơ, vận hành
-- [x] **Administration** (`/admin`, chỉ admin): Overview (số giáo viên, bài, plan, dung lượng đĩa) · People · Invitations · Settings · Activity
-- [x] Chế độ đăng ký: *Anyone with the address* / *Invited people only* (lưu trong DB; biến môi trường chỉ là giá trị ban đầu)
-- [x] Link mời: dùng 1 lần, 7 ngày, có thể khóa theo email, chọn vai trò; gửi email hoặc copy; huỷ được. Giữ chỗ link mời nguyên tử (không dùng 2 lần được dù bấm đồng thời)
+- [x] **Administration** (`/admin`, chỉ admin): Overview (số giáo viên, bài, plan, dung lượng đĩa) · People · Settings · Activity
+- [x] Chế độ đăng ký: *Anyone with the address* / *Closed* — chỉ admin thêm tài khoản (lưu trong DB; biến môi trường chỉ là giá trị ban đầu)
 - [x] Tạo tài khoản thủ công + link đặt mật khẩu; admin **không bao giờ thấy mật khẩu**
 - [x] Khóa/mở khóa (đăng xuất ngay mọi thiết bị, link công khai của người đó ngừng), đổi vai trò, quota; không thể tự khóa/tự hạ quyền, luôn còn ≥1 admin
 - [x] Link đặt lại mật khẩu do admin tạo (3 ngày; link mới vô hiệu link cũ)
@@ -101,6 +100,14 @@ Cập nhật: 2026-10-08 (xong MVP — M1 đến M6)
 
 **Chưa kiểm chứng trên máy dev:** `scripts/restore.sh` và healthcheck Docker (máy dev chưa cài Docker; image đã build & chạy được trên server test của bạn).
 
+### ✅ Sau MVP — Xác nhận email khi đăng ký (2026-10-09)
+- [x] Bỏ tính năng đăng ký bằng link mời (tab Invitations, trang /join); chế độ "Invited people only" → **Closed** (chỉ admin thêm tài khoản)
+- [x] Đăng ký mới nhận **mã 6 số qua email**; tài khoản chỉ được tạo sau khi nhập đúng mã. Mã hết hạn 10 phút, sai 5 lần phải xin mã mới, gửi lại sau 60 giây, tối đa 5 mã/giờ/email; mã chỉ lưu dạng HMAC
+- [x] Không cần mã: tài khoản admin đầu tiên; khi server chưa có SMTP; khi admin tắt (Settings → *Confirm email addresses at sign-up*). Tài khoản cũ coi như đã xác nhận; link đặt mật khẩu do admin gửi cũng tính là xác nhận
+- [x] Ô nhập mã: bàn phím số trên điện thoại, tự gợi ý mã (one-time-code), dán cả câu từ email vẫn nhận, tự gửi khi đủ 6 số
+- [x] Đăng ký bằng email đã có tài khoản: giữ như cũ (báo "email đã tồn tại")
+- [x] Test: 103 test API (+ luồng mã, hết hạn, khóa sau 5 lần, giới hạn gửi, tắt/bật) + 16 E2E (đọc mã từ hộp thư giả chỉ có khi chạy test)
+
 ## Mở rộng sau MVP (thứ tự đề xuất)
 1. Trang **Prompt mẫu** cho giáo viên vibe-code (rẻ, giảm bài lỗi ngay từ đầu)
 2. **Xuất bài** `.html` / `.zip`
@@ -113,8 +120,8 @@ Cập nhật: 2026-10-08 (xong MVP — M1 đến M6)
 - `localStorage` trong bài là bộ nhớ tạm (mất khi tải lại trang), vì iframe sandbox không có storage thật. Đổi lại các bài không đọc được dữ liệu của nhau.
 - `connect-src` của bài mặc định chỉ cho các CDN trong allowlist; bài gọi API ngoài (từ điển, TTS…) cần admin thêm host vào `CONTENT_CONNECT_ALLOWLIST`.
 - Ảnh bìa tự động là ảnh chụp lúc mở trang chi tiết bài (sau khi lưu). Bài cần bấm mới hiện nội dung thì ảnh chụp là màn hình đầu tiên; muốn đẹp hơn thì upload ảnh.
-- Chia sẻ theo email chỉ với người **đã có tài khoản**; người mới thì admin gửi link mời (Administration → Invitations). Hệ quả nhỏ: giáo viên có thể biết một email đã có tài khoản hay chưa — chấp nhận được trong một trường.
+- Chia sẻ theo email chỉ với người **đã có tài khoản**; người mới thì tự đăng ký (chế độ Open) hoặc admin thêm tài khoản (People → Add a teacher). Hệ quả nhỏ: giáo viên có thể biết một email đã có tài khoản hay chưa — chấp nhận được trong một trường.
 - Link công khai lưu token dạng rõ trong DB để giáo viên copy lại được; ai đọc được file DB thì cũng đã đọc được toàn bộ bài giảng.
 - Cửa sổ ghi chú chỉ hữu ích khi TV là màn hình *mở rộng* (Windows: Win+P → Extend). Nếu laptop *nhân bản* màn hình lên TV thì học sinh cũng thấy cửa sổ ghi chú.
 - Danh sách cấp độ/kỹ năng hiện nằm trong `server/src/lessons/taxonomy.ts`; M6 sẽ cho admin sửa trên giao diện.
-- `REGISTRATION_MODE` mặc định `open` để giáo viên tự đăng ký; nên chuyển sang `invite` sau khi mọi người đã vào (UI admin ở M6, hiện chỉnh qua `.env`).
+- `REGISTRATION_MODE` mặc định `open` để giáo viên tự đăng ký; nên chuyển sang *Closed* trong Administration → Settings sau khi mọi người đã vào.

@@ -4,11 +4,23 @@ import { LEVELS, SKILLS } from '../lessons/taxonomy.js';
 
 // Admin-editable settings live in the `settings` table; environment variables only provide the defaults.
 
-export type RegistrationMode = 'open' | 'invite';
+/** open: anyone can sign up (confirming their email); closed: only administrators add accounts. */
+export type RegistrationMode = 'open' | 'closed';
 
 export function registrationMode(ctx: Ctx): RegistrationMode {
   const v = getSetting(ctx.db, 'registration_mode') ?? ctx.cfg.registrationMode;
-  return v === 'open' ? 'open' : 'invite'; // legacy 'closed' behaves like invite-only
+  return v === 'open' ? 'open' : 'closed';
+}
+
+/** The administrator's choice (default from EMAIL_VERIFICATION). */
+export function emailVerificationSetting(ctx: Ctx): boolean {
+  const v = getSetting(ctx.db, 'email_verification');
+  return v === undefined ? ctx.cfg.emailVerification : v === 'true';
+}
+
+/** Whether sign-up actually asks for a code: only possible when email can be sent. */
+export function emailVerificationActive(ctx: Ctx): boolean {
+  return ctx.mailer.enabled && emailVerificationSetting(ctx);
 }
 
 export function schoolLibraryEnabled(ctx: Ctx): boolean {

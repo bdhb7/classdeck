@@ -3,11 +3,11 @@ import { z } from 'zod';
 import type { Ctx } from '../app.js';
 import type { SessionUser } from '../auth/sessions.js';
 import { destroyUserSessions } from '../auth/sessions.js';
-import { DAY, createToken, inviteUrl, resetUrl, type TokenRow } from '../auth/tokens.js';
+import { DAY, createToken, resetUrl } from '../auth/tokens.js';
 import { avatarUrl, createUser, emailTaken } from '../auth/users.js';
 import { audit } from '../lib/audit.js';
 import { HttpError, badRequest, notFound, unauthorized } from '../lib/errors.js';
-import { registrationMode, saveSetting, schoolLibraryEnabled, taxonomy } from '../lib/settings.js';
+import { emailVerificationSetting, registrationMode, saveSetting, schoolLibraryEnabled, taxonomy } from '../lib/settings.js';
 import { simpleEmail } from '../mail/mailer.js';
 import { storageUsed } from '../lessons/service.js';
 
@@ -30,16 +30,6 @@ const taxonomyList = z
 export default async function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db } = ctx;
 
-  const sendInvite = (to: string, by: SessionUser, url: string) =>
-    ctx.mailer.send(
-      simpleEmail({
-        to,
-        subject: `${by.name} invited you to ClassDeck`,
-        lines: [`${by.name} invited you to ClassDeck, where teachers keep and present their HTML lessons.`, 'The invitation works for 7 days.'],
-        buttonText: 'Create your account',
-        buttonUrl: url,
-      }),
-    );
   const sendSetPassword = (to: string, name: string, url: string, isNew: boolean) =>
     ctx.mailer.send(
       simpleEmail({
@@ -64,7 +54,6 @@ export default async function adminRoutes(app: FastifyInstance, ctx: Ctx) {
       lessons: n('SELECT COUNT(*) FROM lessons WHERE deleted_at IS NULL'),
       plans: n('SELECT COUNT(*) FROM playlists'),
       storageBytes: n('SELECT COALESCE(SUM(size), 0) FROM blobs'),
-      pendingInvites: db.prepare("SELECT COUNT(*) FROM auth_tokens WHERE kind = 'invite' AND used_at IS NULL AND expires_at > ?").pluck().get(Date.now()) as number,
       email: ctx.mailer.enabled,
     };
   });
@@ -166,62 +155,26 @@ export default async function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     return { url, emailed };
   });
 
-  // ---- invitations ----
-
-  app.get('/api/admin/invites', async (req) => {
-    admin(req);
-    const rows = db
-      .prepare(
-        `SELECT t.*, u.name AS created_by_name FROM auth_tokens t LEFT JOIN users u ON u.id = t.created_by
-         WHERE t.kind = 'invite' ORDER BY t.created_at DESC LIMIT 100`,
-      )
-      .all() as (TokenRow & { created_by_name: string | null })[];
-    const now = Date.now();
-    return {
-      invites: rows.map((r) => ({
-        id: r.token_hash,
-        email: r.email,
-        role: r.role,
-        createdBy: r.created_by_name,
-        createdAt: r.created_at,
-        expiresAt: r.expires_at,
-        status: r.used_at ? 'used' : r.expires_at < now ? 'expired' : 'pending',
-      })),
-    };
-  });
-
-  app.post('/api/admin/invites', async (req) => {
-    const me = admin(req);
-    const body = z.object({ email: email.optional().or(z.literal('').transform(() => undefined)), role: role.default('teacher'), sendEmail: z.boolean().default(true) }).parse(req.body);
-    if (body.email && emailTaken(ctx, body.email)) throw badRequest('An account with this email already exists.', 'email_taken');
-    const raw = createToken(ctx, { kind: 'invite', email: body.email ?? null, role: body.role, createdBy: me.id, ttlMs: 7 * DAY });
-    const url = inviteUrl(ctx, raw);
-    const emailed = Boolean(body.email && body.sendEmail && ctx.mailer.enabled);
-    if (emailed) sendInvite(body.email!, me, url);
-    audit(db, { actorId: me.id, action: 'admin.invite', target: body.email ?? null, ip: req.ip, details: { role: body.role, emailed } });
-    return { url, emailed };
-  });
-
-  app.delete('/api/admin/invites/:id', async (req) => {
-    const me = admin(req);
-    const { id } = z.object({ id: z.string().regex(/^[a-f0-9]{64}$/) }).parse(req.params);
-    const r = db.prepare("DELETE FROM auth_tokens WHERE token_hash = ? AND kind = 'invite' AND used_at IS NULL").run(id);
-    if (!r.changes) throw notFound('Invitation not found.');
-    audit(db, { actorId: me.id, action: 'admin.invite_revoke', ip: req.ip });
-    return { ok: true };
-  });
-
   // ---- settings ----
 
   app.get('/api/admin/settings', async (req) => {
     admin(req);
-    return { registrationMode: registrationMode(ctx), schoolLibrary: schoolLibraryEnabled(ctx), ...taxonomy(ctx) };
+    return {
+      registrationMode: registrationMode(ctx),
+      emailVerification: emailVerificationSetting(ctx),
+      email: ctx.mailer.enabled,
+      schoolLibrary: schoolLibraryEnabled(ctx),
+      ...taxonomy(ctx),
+    };
   });
 
   app.put('/api/admin/settings', async (req) => {
     const me = admin(req);
-    const body = z.object({ registrationMode: z.enum(['open', 'invite']).optional(), schoolLibrary: z.boolean().optional() }).parse(req.body);
+    const body = z
+      .object({ registrationMode: z.enum(['open', 'closed']).optional(), emailVerification: z.boolean().optional(), schoolLibrary: z.boolean().optional() })
+      .parse(req.body);
     if (body.registrationMode) saveSetting(ctx, 'registration_mode', body.registrationMode);
+    if (body.emailVerification !== undefined) saveSetting(ctx, 'email_verification', String(body.emailVerification));
     if (body.schoolLibrary !== undefined) saveSetting(ctx, 'school_library', String(body.schoolLibrary));
     audit(db, { actorId: me.id, action: 'admin.settings', ip: req.ip, details: body });
     return { ok: true };

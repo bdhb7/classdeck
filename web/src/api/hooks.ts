@@ -18,7 +18,6 @@ import {
   type AdminSettings,
   type AdminUser,
   type AuditEntry,
-  type Invite,
   type TrashedLesson,
   type LessonInfo,
   type LessonSource,
@@ -46,7 +45,25 @@ export function useMe() {
 }
 
 export const useAuthStatus = () =>
-  useQuery({ queryKey: ['auth-status'], queryFn: () => api<{ needsSetup: boolean; registrationOpen: boolean; email: boolean }>('GET', '/api/auth/status') });
+  useQuery({
+    queryKey: ['auth-status'],
+    queryFn: () => api<{ needsSetup: boolean; registrationOpen: boolean; email: boolean; emailVerification: boolean }>('GET', '/api/auth/status'),
+  });
+
+/** Sign-up step 2: the 6-digit code from the email. */
+export function useSignupCode() {
+  const qc = useQueryClient();
+  return {
+    verify: useMutation({
+      mutationFn: (b: { email: string; code: string }) => api('POST', '/api/auth/register/verify', b),
+      onSuccess: () => {
+        qc.clear();
+        return qc.invalidateQueries({ queryKey: ['me'] });
+      },
+    }),
+    resend: useMutation({ mutationFn: (email: string) => api<{ resendAfter: number }>('POST', '/api/auth/register/resend', { email }) }),
+  };
+}
 
 export function useAuthAction(kind: 'login' | 'register' | 'logout') {
   const qc = useQueryClient();
@@ -358,9 +375,6 @@ export function useProfileActions() {
   };
 }
 
-export const useInviteInfo = (token: string) =>
-  useQuery({ queryKey: ['invite', token], queryFn: () => api<{ email: string | null; role: string }>('GET', `/api/auth/invite/${token}`), retry: false });
-
 export const useResetInfo = (token: string) =>
   useQuery({ queryKey: ['reset', token], queryFn: () => api<{ email: string; name: string }>('GET', `/api/auth/reset/${token}`), retry: false });
 
@@ -384,10 +398,9 @@ export const useAdminOverview = () =>
   useQuery({
     queryKey: ['admin', 'overview'],
     queryFn: () =>
-      api<{ users: number; lockedUsers: number; lessons: number; plans: number; storageBytes: number; pendingInvites: number; email: boolean }>('GET', '/api/admin/overview'),
+      api<{ users: number; lockedUsers: number; lessons: number; plans: number; storageBytes: number; email: boolean }>('GET', '/api/admin/overview'),
   });
 export const useAdminUsers = () => useQuery({ queryKey: ['admin', 'users'], queryFn: () => api<{ users: AdminUser[] }>('GET', '/api/admin/users').then((r) => r.users) });
-export const useAdminInvites = () => useQuery({ queryKey: ['admin', 'invites'], queryFn: () => api<{ invites: Invite[] }>('GET', '/api/admin/invites').then((r) => r.invites) });
 export const useAdminSettings = () => useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api<AdminSettings>('GET', '/api/admin/settings') });
 
 export function useAudit(filters: { userId?: string; action?: string }) {
@@ -429,12 +442,7 @@ export function useAdminActions() {
       mutationFn: (b: { id: string; sendEmail: boolean }) => api<{ url: string; emailed: boolean }>('POST', `/api/admin/users/${b.id}/reset-link`, { sendEmail: b.sendEmail }),
       onSuccess: done,
     }),
-    invite: useMutation({
-      mutationFn: (b: { email?: string; role: 'admin' | 'teacher'; sendEmail: boolean }) => api<{ url: string; emailed: boolean }>('POST', '/api/admin/invites', b),
-      onSuccess: done,
-    }),
-    revokeInvite: useMutation({ mutationFn: (id: string) => api('DELETE', `/api/admin/invites/${id}`), onSuccess: done }),
-    settings: useMutation({ mutationFn: (b: Partial<Pick<AdminSettings, 'registrationMode' | 'schoolLibrary'>>) => api('PUT', '/api/admin/settings', b), onSuccess: done }),
+    settings: useMutation({ mutationFn: (b: Partial<Pick<AdminSettings, 'registrationMode' | 'emailVerification' | 'schoolLibrary'>>) => api('PUT', '/api/admin/settings', b), onSuccess: done }),
     taxonomy: useMutation({
       mutationFn: (b: { levels: { name: string; from?: string }[]; skills: { name: string; from?: string }[] }) =>
         api<{ renamed: number; removed: number }>('PUT', '/api/admin/taxonomy', b),
