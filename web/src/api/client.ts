@@ -94,6 +94,8 @@ export interface Lesson {
   permission: 'owner' | 'edit' | 'view';
   owner: { id: string; name: string } | null;
   schoolShared: boolean;
+  /** Only for my own lessons: who else can open it. */
+  sharing: { people: number; link: boolean; school: boolean } | null;
 }
 
 export interface Folder {

@@ -317,7 +317,13 @@ export function useShareActions(lessonId: string) {
 export function useLinkActions(kind: 'lessons' | 'playlists', id: string) {
   const qc = useQueryClient();
   const key = kind === 'lessons' ? ['shares', id] : ['plan-link', id];
-  const done = () => qc.invalidateQueries({ queryKey: key });
+  const done = () => {
+    qc.invalidateQueries({ queryKey: key });
+    if (kind === 'lessons') {
+      qc.invalidateQueries({ queryKey: ['lesson', id] });
+      qc.invalidateQueries({ queryKey: ['lessons'] });
+    }
+  };
   return {
     create: useMutation({
       mutationFn: (expiresInDays: number | null) => api<{ link: PublicLink }>('POST', `/api/${kind}/${id}/link`, { expiresInDays }),

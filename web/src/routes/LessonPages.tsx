@@ -22,6 +22,7 @@ import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../comp
 import { Alert, Button, ButtonLink, Segmented, Spinner, btn } from '../components/ui';
 import { timeAgo, formatBytes } from '../lib/format';
 import { startPresenting } from '../present/start';
+import { sharingSummary } from '../lib/sharing';
 
 const CAPTURE_DELAY_MS = 1800;
 // The 16:9 preview is as large as fits the window height (but at least 28rem wide).
@@ -53,6 +54,7 @@ export function LessonDetailPage() {
   if (lesson.error) return <Alert>{lesson.error.message}</Alert>;
   const info = lesson.data!;
   const l = info.lesson;
+  const shared = sharingSummary(l.sharing);
 
   // Automatic cover: once the preview has rendered, ask the lesson page (via the bridge) for a snapshot.
   const onMessage = (m: BridgeMessage) => {
@@ -130,8 +132,14 @@ export function LessonDetailPage() {
             <MonitorPlay className="size-5" /> Present
           </Button>
           {info.isOwner && (
-            <Button size="lg" variant="secondary" onClick={() => setShareOpen(true)}>
-              <Share2 className="size-5" /> Share
+            <Button
+              size="lg"
+              variant="secondary"
+              onClick={() => setShareOpen(true)}
+              title={shared ?? 'Only you can open this lesson'}
+              className={shared ? '!border-transparent !bg-brand-soft !text-brand-text hover:!bg-brand hover:!text-white dark:hover:!text-[#2a1a24]' : ''}
+            >
+              <Share2 className="size-5" /> {shared ? 'Shared' : 'Share'}
             </Button>
           )}
           {info.canEdit && (

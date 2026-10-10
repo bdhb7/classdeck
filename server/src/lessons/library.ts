@@ -70,6 +70,23 @@ export function withLabels(ctx: Ctx, user: SessionUser, rows: (LessonRow & { siz
   const owners = new Map<string, string>();
   const ownerName = ctx.db.prepare('SELECT name FROM users WHERE id = ?').pluck();
   for (const r of rows) if (r.owner_id !== userId && !owners.has(r.owner_id)) owners.set(r.owner_id, ownerName.get(r.owner_id) as string);
+  // How my own lessons are shared, so the library can show it at a glance.
+  const mine = rows.filter((r) => r.owner_id === userId).map((r) => r.id);
+  const marks = mine.map(() => '?').join(',');
+  const people = new Map(
+    mine.length
+      ? (ctx.db.prepare(`SELECT lesson_id, COUNT(*) FROM lesson_shares WHERE lesson_id IN (${marks}) GROUP BY lesson_id`).raw().all(...mine) as [string, number][])
+      : [],
+  );
+  const links = new Set(
+    mine.length
+      ? (ctx.db
+          .prepare(`SELECT lesson_id FROM share_links WHERE lesson_id IN (${marks}) AND (expires_at IS NULL OR expires_at > ?)`)
+          .pluck()
+          .all(...mine, Date.now()) as string[])
+      : [],
+  );
+  const school = schoolLibraryEnabled(ctx);
   return rows.map((r) => {
     const permission = lessonPermission(ctx, user, r) ?? 'view';
     return {
@@ -81,6 +98,10 @@ export function withLabels(ctx: Ctx, user: SessionUser, rows: (LessonRow & { siz
       permission,
       owner: permission === 'owner' ? null : { id: r.owner_id, name: owners.get(r.owner_id) ?? '' },
       schoolShared: Boolean(r.school_shared_at),
+      sharing:
+        permission === 'owner'
+          ? { people: people.get(r.id) ?? 0, link: links.has(r.id), school: school && Boolean(r.school_shared_at) }
+          : null,
     };
   });
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { sharingSummary } from '../lib/sharing';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   ClipboardPaste,
@@ -388,6 +389,7 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
   const { data: me } = useMe();
   const isOwner = lesson.permission === 'owner';
   const canEdit = isOwner || lesson.permission === 'edit';
+  const shared = sharingSummary(lesson.sharing);
 
   const trash = async () => {
     await api('DELETE', `/api/lessons/${lesson.id}`);
@@ -470,6 +472,17 @@ function LessonCard({ lesson }: { lesson: Lesson }) {
             >
               <Pencil className="size-4.5" />
             </Link>
+          )}
+          {shared && (
+            <button
+              type="button"
+              onClick={() => setSharing(true)}
+              className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-text hover:bg-brand hover:text-white dark:hover:text-[#2a1a24]"
+              aria-label={`${shared}. Manage sharing of ${lesson.title}`}
+              title={shared}
+            >
+              <Share2 className="size-4.5" />
+            </button>
           )}
           <Menu
             label={`More actions for ${lesson.title}`}

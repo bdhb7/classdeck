@@ -260,3 +260,29 @@ describe('favorites across scopes', () => {
     expect(await favs()).toEqual(['My fav']);
   });
 });
+
+describe('sharing summary in the library', () => {
+  it('tells the owner who else can open each lesson; others see null', async () => {
+    const owner = await teacher('Owner');
+    const friend = await teacher('Friend');
+    const id = await lesson(owner, 'Shared one');
+    await lesson(owner, 'Private one');
+    const summary = async () =>
+      Object.fromEntries(((await owner.req('GET', '/api/lessons')).json().lessons as { title: string; sharing: unknown }[]).map((l) => [l.title, l.sharing]));
+
+    expect(await summary()).toEqual({
+      'Shared one': { people: 0, link: false, school: false },
+      'Private one': { people: 0, link: false, school: false },
+    });
+    await share(owner, id, friend.email, 'view');
+    await owner.req('POST', `/api/lessons/${id}/link`, { expiresInDays: null });
+    expect((await summary())['Shared one']).toEqual({ people: 1, link: true, school: false });
+    expect((await owner.req('GET', `/api/lessons/${id}`)).json().lesson.sharing).toEqual({ people: 1, link: true, school: false });
+
+    const theirs = (await friend.req('GET', '/api/lessons?scope=shared')).json().lessons;
+    expect(theirs[0].sharing).toBeNull();
+
+    await owner.req('DELETE', `/api/lessons/${id}/link`);
+    expect((await summary())['Shared one']).toEqual({ people: 1, link: false, school: false });
+  });
+});
