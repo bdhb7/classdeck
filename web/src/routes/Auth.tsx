@@ -16,10 +16,10 @@ const TAGLINE = 'Your lessons ready for your students';
 /** A tiny "lesson on a TV" drawn with CSS, so the welcome panel needs no image files. */
 function MiniSlide() {
   return (
-    <div aria-hidden className="relative mx-auto w-full max-w-[17rem]">
+    <div aria-hidden className="relative mx-auto w-full max-w-[15.3rem]">
       <div className="rounded-2xl bg-white/95 p-2 shadow-2xl shadow-pink-900/30 ring-1 ring-white/60">
-        <div className="aspect-video overflow-hidden rounded-xl bg-gradient-to-br from-amber-100 via-pink-100 to-rose-200 p-4">
-          <div className="flex h-full flex-col items-center justify-center gap-2">
+        <div className="aspect-video overflow-hidden rounded-xl bg-gradient-to-br from-amber-100 via-pink-100 to-rose-200 p-3">
+          <div className="flex h-full flex-col items-center justify-center gap-1.5">
             <span className="text-4xl leading-none">🦒</span>
             <span className="text-lg font-bold text-rose-900">giraffe</span>
             <span className="h-1.5 w-24 rounded-full bg-rose-300/70" />
@@ -56,18 +56,19 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <ThemeToggle />
       </div>
       <main className="flex flex-1 items-center justify-center px-4 py-2">
-        <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border bg-surface shadow-sm lg:grid-cols-[1.1fr_1fr]">
+        {/* On wide screens the card is ~10% more compact than the default sizes (text stays the same) so it fits HD laptops. */}
+        <div className="grid w-full max-w-[57.6rem] overflow-hidden rounded-3xl border border-border bg-surface shadow-sm lg:grid-cols-[1.1fr_1fr]">
           {/* Welcome panel: only on wide screens, so phones go straight to the form. */}
           <section
             aria-label="About ClassDeck"
-            className="hidden flex-col justify-between gap-6 bg-gradient-to-br from-pink-200 via-pink-100 to-rose-100 p-8 text-rose-950 lg:flex dark:from-[#4a1d3a] dark:via-[#3a1830] dark:to-[#2a1424] dark:text-pink-50"
+            className="hidden flex-col justify-between gap-5 bg-gradient-to-br from-pink-200 via-pink-100 to-rose-100 p-7 text-rose-950 lg:flex dark:from-[#4a1d3a] dark:via-[#3a1830] dark:to-[#2a1424] dark:text-pink-50"
           >
             <h2 className="text-[1.7rem] leading-tight font-bold">{TAGLINE}</h2>
             <MiniSlide />
-            <ul className="space-y-3">
+            <ul className="space-y-2.5">
               {FEATURES.map(({ icon: Icon, title: t }) => (
                 <li key={t} className="flex items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/70 text-brand shadow-sm dark:bg-white/10 dark:text-pink-200">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/70 text-brand shadow-sm dark:bg-white/10 dark:text-pink-200">
                     <Icon className="size-5" />
                   </span>
                   <span className="text-lg font-semibold">{t}</span>
@@ -75,14 +76,14 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
               ))}
             </ul>
           </section>
-          <div className="p-6 sm:p-10">
+          <div className="p-6 sm:p-10 lg:p-9 lg:[&_button[type=submit]]:h-12.5 lg:[&_form]:space-y-3.5 lg:[&_input]:h-10">
             {/* On narrow screens the welcome panel is hidden; show the app name instead, as large as the title. */}
             <p className="mb-4 text-center font-brand text-3xl font-semibold text-brand lg:hidden" aria-hidden>
               ClassDeck
             </p>
             <h1 className="text-2xl font-bold">{title}</h1>
             {subtitle && <p className="mt-1.5 text-muted">{subtitle}</p>}
-            <div className="mt-6">{children}</div>
+            <div className="mt-6 lg:mt-5">{children}</div>
           </div>
         </div>
       </main>
