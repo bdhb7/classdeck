@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Copy, ListPlus, Share2, Users, FileUp, Folder as FolderIcon, History, MonitorPlay, Pencil, Star, Tags, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Download, ListPlus, Share2, Users, FileUp, Folder as FolderIcon, History, MonitorPlay, Pencil, Star, Tags, Trash2 } from 'lucide-react';
 import {
   useCoverActions,
   useDeleteLesson,
@@ -19,7 +19,7 @@ import { ShareDialog } from '../components/ShareDialog';
 import { useToast } from '../components/Toast';
 import { folderPath } from '../lib/folders';
 import { LessonFrame, type BridgeMessage, type LessonFrameHandle } from '../components/LessonFrame';
-import { Alert, Button, ButtonLink, Segmented, Spinner } from '../components/ui';
+import { Alert, Button, ButtonLink, Segmented, Spinner, btn } from '../components/ui';
 import { timeAgo, formatBytes } from '../lib/format';
 import { startPresenting } from '../present/start';
 
@@ -76,10 +76,13 @@ export function LessonDetailPage() {
       {skipped && skipped.length > 0 && <SkippedNotice files={skipped} />}
       {replaced && (replaced.length > 0 ? <SkippedNotice files={replaced} /> : <Alert kind="info">New version uploaded.</Alert>)}
 
-      <div className="flex flex-wrap items-start gap-4">
+      {/* Below xl the buttons get their own row, so a long title never ends up squeezed beside them. */}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
-            <h1 className="text-2xl font-bold break-words sm:text-3xl">{l.title}</h1>
+            <h1 className="line-clamp-2 min-w-0 text-2xl font-bold break-words sm:text-3xl" title={l.title}>
+              {l.title}
+            </h1>
             <button
               type="button"
               onClick={() => actions.favorite.mutate({ id, favorite: !l.favorite })}
@@ -122,7 +125,7 @@ export function LessonDetailPage() {
           )}
           {l.description && <p className="mt-3 max-w-3xl whitespace-pre-line">{l.description}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <Button size="lg" onClick={() => startPresenting(navigate, `/present/${id}`)}>
             <MonitorPlay className="size-5" /> Present
           </Button>
@@ -226,7 +229,9 @@ export function LessonDetailPage() {
                 }}
               />
               {replace.error && <Alert>{replace.error.message}</Alert>}
-              <p className="text-xs text-muted">An .html file, or a .zip with index.html and its images, sounds and scripts.</p>
+              <a href={`/api/lessons/${id}/download`} download className={btn('secondary', 'md', 'w-full justify-start')}>
+                <Download className="size-4.5" /> Download (.zip)
+              </a>
             </section>
             {info.isOwner && (
               <section className="border-t border-border pt-4">
